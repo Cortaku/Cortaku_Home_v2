@@ -33,7 +33,7 @@ export default function SkinPicker() {
         const hidden = skin.secret && !unlocked;
         const title = unlocked
           ? skin.name
-          : hidden ? 'A secret skin. Something on this page might be worth catching…' : `${skin.name}: score ${skin.unlockAt} to unlock`;
+          : hidden ? `A secret skin. ${skin.hint ?? ''}`.trim() : `${skin.name}: score ${skin.unlockAt} to unlock`;
         return (
           <li key={skin.id}>
             <button

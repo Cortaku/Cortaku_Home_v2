@@ -19,7 +19,7 @@ export default function HomePage() {
   return (
     <>
       <header className="site-header">
-        <a href="#top" className="brand">
+        <a href="#top" className="brand" aria-label="Cortaku, back to top">
           <Logo className="size-7" />
           <span>Cortaku</span>
         </a>
@@ -41,6 +41,7 @@ export default function HomePage() {
             <div>
               <p className="eyebrow">Arcade</p>
               <h2>Small bot. Big adventure.</h2>
+              <p className="howto-intro">Join JumpBot on his journey through a life well traveled.</p>
               <ul className="howto">
                 <li>Press <kbd>Space</kbd>, click, or tap to jump; hold for higher airtime.</li>
                 <li>Clear each zone for new views and a faster pace.</li>

@@ -101,6 +101,7 @@ kbd {
 .brand {
   display: inline-flex;
   align-items: center;
+  min-height: 2.75rem;
   gap: 0.55rem;
   font-weight: 800;
   font-size: 1.15rem;
@@ -108,13 +109,27 @@ kbd {
 }
 
 .site-nav {
-  display: none;
+  display: flex;
   gap: 1.75rem;
   font-weight: 600;
   color: var(--muted);
 }
+.site-nav a { padding-block: 0.6rem; }
 .site-nav a:hover { color: var(--accent); }
-@media (min-width: 48rem) { .site-nav { display: flex; } }
+/* On a phone there isn't room for the name and the links, so the header keeps the logo (a full-size tap target)
+   and the links; the hero's wordmark already says Cortaku. */
+@media (max-width: 47.99rem) {
+  .brand { min-width: 2.75rem; justify-content: center; }
+  .site-header .brand span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .site-nav { gap: 1.25rem; font-size: 0.95rem; }
+}
 
 .site-tools { display: flex; align-items: center; gap: 0.5rem; }
 
@@ -293,6 +308,16 @@ kbd {
 .scene-layer:first-child { background-size: 100% 100%; }
 /* The 404 page sets background-position-x so the sun lands at the same fraction of the screen as of its tile. */
 .scene-sun { background-repeat: no-repeat; }
+/*
+ * On a portrait screen that would put the 404 page's sun behind its tagline, and Fuji, centred, mostly off the
+ * left edge. So there the sun moves up into the top-right corner, clear of the title, and Fuji's peak to the
+ * left of the "404". A layer is a tile wide (the scene's height × 16/9) and starts 2rem left of the screen;
+ * Fuji's peak sits at 210/576 of its tile (tools/scenes/tokyo.lua). !important beats the page's inline position.
+ */
+@media (orientation: portrait) {
+  .lost .scene-sun { background-position-y: calc(var(--scene-h) * -0.085); }
+  .lost .scene-mark-2 { background-position-x: calc(20vw + 2rem - 210 / 576 * var(--scene-h) * 16 / 9) !important; }
+}
 
 /*
  * Same road as the game (src/game/road.ts); Hero sets the --road-*-day/night colours from the scene.
@@ -539,6 +564,8 @@ kbd {
 @media (min-width: 56rem) { .split { grid-template-columns: 1fr 1fr; } }
 
 .howto { margin-top: 1.5rem; display: grid; gap: 0.6rem; color: var(--muted); }
+.howto-intro { margin-top: 1.5rem; color: var(--muted); }
+.howto-intro + .howto { margin-top: 0.6rem; }
 
 /* ---------- Scoreboard ---------- */
 
@@ -808,6 +835,34 @@ html[data-arcade-open] .scene-ground,
   image-rendering: pixelated;
 }
 .skin-name { display: inline-flex; align-items: center; gap: 0.2rem; white-space: nowrap; }
+
+/* Word that a secret skin has been found: a pill along the bottom of the window for a few seconds. */
+.secret-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 1rem 0.5rem 0.6rem;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 0.85rem;
+  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.18);
+  transform: translateX(-50%);
+  animation: secret-toast 4s ease-out both;
+  pointer-events: none;
+}
+.secret-toast .skin-art { width: 2rem; height: 2rem; }
+@keyframes secret-toast {
+  0% { opacity: 0; transform: translate(-50%, 1rem); }
+  8%, 85% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, 0); }
+}
 .skin-lock { width: 0.7rem; height: 0.7rem; }
 
 /* ---------- The game ---------- */
@@ -890,6 +945,30 @@ html[data-arcade-open] .scene-ground,
   text-shadow: none;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+
+/* The name of the place a run has just come to: small, down in the road, and gone after a few seconds. */
+.game-place {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--u) * 14);
+  z-index: 1;
+  margin: 0;
+  text-align: center;
+  font-size: calc(var(--u) * 13);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 calc(var(--u) * 1.5) 0 rgb(0 0 0 / 0.55);
+  pointer-events: none;
+  opacity: 0;
+  animation: place 3.6s ease-out both;
+}
+@keyframes place {
+  0% { opacity: 0; }
+  12%, 72% { opacity: 0.85; }
+  100% { opacity: 0; }
 }
 
 .game-buttons { display: flex; gap: calc(var(--u) * 8); pointer-events: auto; }

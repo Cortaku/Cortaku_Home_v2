@@ -1,194 +1,15 @@
--- Generates the scene sets for the jump game: 1 Mount Fuji, 2 neon city, 3 railway at sunset, 4 bamboo forest.
+-- Generates the Japan scene sets for the jump game: 1 Mount Fuji, 2 neon city, 3 Osaka, 4 bamboo forest.
 --
--- Run inside Aseprite (File > Scripts, or `aseprite -b --script`) after setting
--- the global SCENE_OUT_DIR to public/game-assets/Backgrounds. Each set is five
--- 576x324 layers for day and for night: layer 1 is the sky, layers 2-5 are
--- transparent and tile horizontally. sun.png holds the sun (or the moon at
--- night) and is drawn once, never tiled. N-landmark.png holds the landmarks of
--- layer N (Fuji, the towers, pagodas, gates, the train): drawn on top of that
--- layer and moving with it, but only once across the screen at a time.
---
--- Everything is drawn from code with a seeded random generator, so a rerun
--- reproduces the same art and a tweak to a palette or a shape is one edit.
+-- Run inside Aseprite (File > Scripts, or `aseprite -b --script`) after setting the global SCENE_OUT_DIR to
+-- public/game-assets/Backgrounds. The layer format and the shared shapes are in kit.lua, next to this file.
 
-local W, H = 576, 324
-local pc = app.pixelColor
-local OUT = SCENE_OUT_DIR
-
--- ---------- Colour ----------
-
-local function rgb(h)
-  return { tonumber(h:sub(2, 3), 16), tonumber(h:sub(4, 5), 16), tonumber(h:sub(6, 7), 16) }
-end
-
-local function hex(h, a)
-  local c = rgb(h)
-  return pc.rgba(c[1], c[2], c[3], a or 255)
-end
-
--- Blend two hex colours; t = 0 gives a, t = 1 gives b.
-local function mix(a, b, t, alpha)
-  local ca, cb = rgb(a), rgb(b)
-  return pc.rgba(
-    math.floor(ca[1] + (cb[1] - ca[1]) * t),
-    math.floor(ca[2] + (cb[2] - ca[2]) * t),
-    math.floor(ca[3] + (cb[3] - ca[3]) * t),
-    alpha or 255)
-end
-
--- ---------- Random ----------
-
-local seed = 1
-local function srand(s) seed = s end
-local function rnd()
-  seed = (seed * 1103515245 + 12345) % 2147483648
-  return seed / 2147483648
-end
-local function ri(a, b) return a + math.floor(rnd() * (b - a + 1)) end
-
--- ---------- Drawing ----------
--- x wraps around the image, so anything drawn across the right edge continues on the left and the layer tiles.
-
-local function px(img, x, y, c)
-  x = math.floor(x) % W
-  y = math.floor(y)
-  if y >= 0 and y < H then img:drawPixel(x, y, c) end
-end
-
-local function rect(img, x, y, w, h, c)
-  x = math.floor(x); y = math.floor(y); w = math.floor(w); h = math.floor(h)
-  for yy = y, y + h - 1 do
-    for xx = x, x + w - 1 do px(img, xx, yy, c) end
-  end
-end
-
-local function disc(img, cx, cy, r, c)
-  r = math.floor(r)
-  for yy = -r, r do
-    for xx = -r, r do
-      if xx * xx + yy * yy <= r * r then px(img, cx + xx, cy + yy, c) end
-    end
-  end
-end
-
-local function ground(img, y, c) rect(img, 0, y, W, H - y, c) end
-
-local function layer() return Image(W, H, ColorMode.RGB) end
-
--- ---------- Sky ----------
-
-local BAYER = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } }
-
--- A banded gradient with ordered dithering between the bands.
-local function sky(top, bottom, bands)
-  local img = layer()
-  local a, b = rgb(top), rgb(bottom)
-  for y = 0, H - 1 do
-    local t = y / (H - 1) * bands
-    local band = math.floor(t)
-    local frac = t - band
-    for x = 0, W - 1 do
-      local n = band
-      if frac > (BAYER[y % 4 + 1][x % 4 + 1] + 0.5) / 16 then n = n + 1 end
-      local k = math.min(n, bands) / bands
-      img:drawPixel(x, y, pc.rgba(
-        math.floor(a[1] + (b[1] - a[1]) * k),
-        math.floor(a[2] + (b[2] - a[2]) * k),
-        math.floor(a[3] + (b[3] - a[3]) * k), 255))
-    end
-  end
-  return img
-end
-
-local function stars(img, count)
-  for _ = 1, count do
-    local x, y, bright = ri(0, W - 1), ri(0, 190), rnd()
-    px(img, x, y, pc.rgba(255, 255, 255, bright < 0.2 and 255 or 150))
-    if bright < 0.06 then
-      px(img, x - 1, y, pc.rgba(255, 255, 255, 110)); px(img, x + 1, y, pc.rgba(255, 255, 255, 110))
-      px(img, x, y - 1, pc.rgba(255, 255, 255, 110)); px(img, x, y + 1, pc.rgba(255, 255, 255, 110))
-    end
-  end
-end
-
-local function sun(img, cx, cy, r, core, halo)
-  disc(img, cx, cy, r + 5, hex(halo, 60))
-  disc(img, cx, cy, r + 2, hex(halo, 110))
-  disc(img, cx, cy, r, hex(core))
-end
-
-local function moon(img, cx, cy, r)
-  disc(img, cx, cy, r + 3, pc.rgba(255, 255, 255, 35))
-  disc(img, cx, cy, r, hex('#f4f1dc'))
-  disc(img, cx - 4, cy - 3, 2, hex('#d9d5bd'))
-  disc(img, cx + 4, cy + 4, 3, hex('#d9d5bd'))
-  disc(img, cx + 5, cy - 6, 1, hex('#d9d5bd'))
-end
-
--- ---------- Land ----------
-
--- Rolling hills. k1 and k2 are whole numbers of waves across the image, which keeps the edges matching.
--- Returns the surface, a function giving the top row of the hill at any x, so things can stand on it.
-local function hills(img, base, amp, c, phase, k1, k2)
-  local function surface(x)
-    local a = 2 * math.pi * (math.floor(x) % W) / W
-    return math.floor(base - amp * (0.6 * math.sin(k1 * a + phase) + 0.4 * math.sin(k2 * a + phase * 1.7)))
-  end
-  for x = 0, W - 1 do
-    local y = surface(x)
-    rect(img, x, y, 1, H - y, c)
-  end
-  return surface
-end
-
--- The base for something standing on `surface` between x0 and x1: one row into the lowest point under it,
--- so no part hangs over a dip. Objects fill the rows above their base.
-local function footing(surface, x0, x1)
-  local low = surface(x0)
-  for x = math.floor(x0) + 1, math.floor(x1) do low = math.max(low, surface(x)) end
-  return low + 1
-end
-
-local function fuji(img, cx, peak, base, halfWidth, c, snow)
-  for dx = -halfWidth, halfWidth do
-    local t = 1 - math.abs(dx) / halfWidth
-    local y = math.max(math.floor(base - (base - peak) * 1.06 * t ^ 1.7), peak)
-    rect(img, cx + dx, y, 1, H - y, c)
-    -- A jagged snow line.
-    local snowLine = peak + math.floor((base - peak) * 0.26 + 5 * math.sin(dx * 0.45) + 4 * math.sin(dx * 0.19 + 1))
-    if y < snowLine then rect(img, cx + dx, y, 1, snowLine - y, snow) end
-  end
-end
+local K = dofile(debug.getinfo(1, 'S').source:sub(2):match('^(.*)[/\\]') .. '/kit.lua')
+local W, H, pc, rgb, hex, mix, srand, rnd, ri, px, rect, disc, ground, layer, sky
+  = K.W, K.H, K.pc, K.rgb, K.hex, K.mix, K.srand, K.rnd, K.ri, K.px, K.rect, K.disc, K.ground, K.layer, K.sky
+local stars, sun, moon, hills, footing, fuji, WINDOW_FLOOR, building, skyline, pole, wire, blossomTree, pine, house, palette
+  = K.stars, K.sun, K.moon, K.hills, K.footing, K.fuji, K.WINDOW_FLOOR, K.building, K.skyline, K.pole, K.wire, K.blossomTree, K.pine, K.house, K.palette
 
 -- ---------- City ----------
-
--- Windows stop at this height so the strip the robot and obstacles run along stays calm and readable.
-local WINDOW_FLOOR = 228
-
-local function building(img, x, top, w, base, c, win, litChance)
-  rect(img, x, top, w, base - top, c)
-  for wy = top + 3, math.min(base - 5, WINDOW_FLOOR), 5 do
-    for wx = x + 2, x + w - 4, 4 do
-      if rnd() < litChance then rect(img, wx, wy, 2, 3, win) end
-    end
-  end
-end
-
--- A row of buildings across the whole image, with the odd antenna or water tank on the roofs.
-local function skyline(img, minTop, maxTop, minW, maxW, base, c, win, litChance)
-  local x = 0
-  while x < W do
-    local w, top = ri(minW, maxW), ri(minTop, maxTop)
-    building(img, x, top, w, base, c, win, litChance)
-    local extra = rnd()
-    if extra < 0.3 then
-      rect(img, x + w // 2, top - ri(5, 11), 1, 11, c)
-    elseif extra < 0.5 then
-      rect(img, x + 2, top - 4, math.min(7, w - 4), 4, c)
-    end
-    x = x + w + ri(0, 3)
-  end
-end
 
 -- The red-and-white lattice tower.
 local function tokyoTower(img, cx, base, h, red, white)
@@ -236,22 +57,6 @@ local function sign(img, x, y, w, h, frame, ink, glow)
   end
 end
 
-local function pole(img, x, base, h, c)
-  rect(img, x, base - h, 2, h, c)
-  rect(img, x - 5, base - h + 3, 12, 1, c)
-  rect(img, x - 3, base - h + 8, 8, 1, c)
-  rect(img, x - 5, base - h + 1, 1, 2, c)
-  rect(img, x + 6, base - h + 1, 1, 2, c)
-end
-
--- A sagging cable between two points.
-local function wire(img, x1, y1, x2, y2, sag, c)
-  for x = x1, x2 do
-    local t = (x - x1) / (x2 - x1)
-    px(img, x, y1 + (y2 - y1) * t + sag * 4 * t * (1 - t) + 0.5, c)
-  end
-end
-
 -- ---------- Tradition ----------
 
 local function pagoda(img, cx, base, tiers, c)
@@ -286,49 +91,6 @@ local function torii(img, cx, base, s, c)
   rect(img, cx - hw - math.floor(2 * s), base - h + math.floor(5 * s), 2 * hw + math.floor(4 * s), t, c)
 end
 
--- A cherry tree centred on x: a trunk flaring at the root, two boughs reaching up into the crown, and a crown
--- built around the trunk top. Lobes come in mirrored pairs (with a little jitter) and the middle lobe overlaps
--- the trunk, so the blossom never floats or leans off its trunk.
-local function blossomTree(img, x, base, s, trunk, leaf, light)
-  local top = base - 21 * s
-  rect(img, x - 1, top, 3, base - top, trunk)
-  rect(img, x - 2, base - 3, 5, 3, trunk)
-  rect(img, x - 3, base - 1, 7, 1, trunk)
-  -- Boughs: a diagonal each way from the upper trunk, ending inside the side lobes.
-  for i = 0, 3 * s do
-    local y = top + 4 * s - math.floor(i * 0.7)
-    rect(img, x - 1 - i, y, 1, 2, trunk)
-    rect(img, x + 1 + i, y - s, 1, 2, trunk)
-  end
-  local cy = top - 3 * s
-  disc(img, x, cy, 6 * s, leaf)
-  for _ = 1, 2 do
-    local dx, dy = ri(6, 9) * s, ri(-1, 2) * s
-    disc(img, x - dx, cy + dy + ri(-1, 1), 4 * s + ri(0, 2), leaf)
-    disc(img, x + dx, cy + dy + ri(-1, 1), 4 * s + ri(0, 2), leaf)
-  end
-  local ux = ri(2, 4) * s
-  disc(img, x - ux, cy - 5 * s, 4 * s, leaf)
-  disc(img, x + ux, cy - 5 * s - ri(0, 1) * s, 4 * s, leaf)
-  for _ = 1, 3 do
-    local dx, dy = ri(2, 7) * s, ri(-6, 1) * s
-    disc(img, x - dx, cy + dy, 1.5 * s, light)
-    disc(img, x + ri(2, 7) * s, cy + ri(-6, 1) * s, 1.5 * s, light)
-  end
-end
-
-local function pine(img, x, base, h, c)
-  rect(img, x, base - h * 0.3, 2, h * 0.3, c)
-  for tier = 0, 2 do
-    local top = base - h + tier * h * 0.22
-    local rows = math.floor(h * 0.34)
-    for r = 0, rows - 1 do
-      local half = math.floor(1 + r * (0.5 + tier * 0.12))
-      rect(img, x + 1 - half, top + r, half * 2, 1, c)
-    end
-  end
-end
-
 local function stoneLantern(img, x, base, c, lit)
   rect(img, x - 2, base - 3, 5, 3, c)
   rect(img, x - 1, base - 9, 3, 6, c)
@@ -338,48 +100,240 @@ local function stoneLantern(img, x, base, c, lit)
   rect(img, x - 1, base - 18, 3, 2, c)
 end
 
-local function house(img, x, base, w, h, wall, roof, win)
-  rect(img, x, base - h, w, h, wall)
-  for i = 0, 5 do rect(img, x - 3 + i, base - h - 1 - i, w + 6 - 2 * i, 1, roof) end
-  rect(img, x + 3, base - h + 4, 3, 3, win)
-  if w > 18 then rect(img, x + w - 7, base - h + 4, 3, 3, win) end
-end
+-- ---------- Osaka ----------
 
--- ---------- Railway ----------
-
-local function viaduct(img, y, base, c)
-  rect(img, 0, y, W, 6, c)
-  rect(img, 0, y - 3, W, 1, c)
-  for x = 0, W - 1, 4 do rect(img, x, y - 3, 1, 3, c) end
-  for x = 12, W - 1, 48 do
-    rect(img, x, y + 6, 5, base - y - 6, c)
-    rect(img, x - 2, y + 6, 9, 2, c)
+-- Osaka Castle: the keep on its great curved wall of fitted stone. Five storeys of white wall, each under a
+-- flared green roof edged in gold, with a gabled front on the middle storeys and golden fish on the ridge.
+local function osakaCastle(img, cx, base, stone, joint, wall, roof, gold, win)
+  -- The stone base, its sides curving in as they rise.
+  local baseH, foot, top = 36, 74, 54
+  for i = 0, baseH - 1 do
+    local t = i / (baseH - 1)
+    local hw = math.floor(top + (foot - top) * t ^ 2.2)
+    local y = base - baseH + i
+    rect(img, cx - hw, y, 2 * hw + 1, 1, stone)
+    if i % 5 == 4 then rect(img, cx - hw + 1, y, 2 * hw - 1, 1, joint) end
+  end
+  for i = 0, baseH - 1, 5 do
+    local y = base - baseH + i
+    local hw = math.floor(top + (foot - top) * (i / (baseH - 1)) ^ 2.2)
+    for x = cx - hw + 3 + (i // 5 % 2) * 6, cx + hw - 3, 12 do rect(img, x, y, 1, 4, joint) end
+  end
+  -- The storeys, narrowing as they go up.
+  local y = base - baseH
+  local widths = { 86, 72, 60, 48, 36 }
+  for n, w in ipairs(widths) do
+    local h = n == 1 and 17 or 13
+    local left = cx - w // 2
+    rect(img, left, y - h, w, h, wall)
+    for wx = left + 6, left + w - 8, 9 do rect(img, wx, y - h + 5, 3, 5, win) end
+    y = y - h
+    -- The roof: three flaring rows, the eaves turned up at the ends, gold along the edge.
+    local rw = w + 16
+    local rl = cx - rw // 2
+    rect(img, rl, y - 2, rw, 2, roof)
+    rect(img, rl, y - 1, rw, 1, gold)
+    rect(img, rl + 3, y - 4, rw - 6, 2, roof)
+    rect(img, rl + 6, y - 5, rw - 12, 1, roof)
+    px(img, rl - 1, y - 3, roof); px(img, rl - 2, y - 4, gold)
+    px(img, rl + rw, y - 3, roof); px(img, rl + rw + 1, y - 4, gold)
+    -- A curved gable on the front of the middle storeys.
+    if n == 2 or n == 4 then
+      for i = 0, 5 do rect(img, cx - 9 + i, y - 6 - i, 19 - 2 * i, 1, roof) end
+      rect(img, cx - 2, y - 9, 5, 2, gold)
+    end
+    y = y - 5
+  end
+  -- The top roof's ridge and its pair of golden fish.
+  rect(img, cx - 15, y - 2, 31, 2, roof)
+  rect(img, cx - 15, y - 3, 31, 1, gold)
+  for _, fx in ipairs({ cx - 16, cx + 15 }) do
+    rect(img, fx, y - 7, 2, 4, gold)
+    px(img, fx + (fx < cx and -1 or 2), y - 8, gold)
   end
 end
 
-local function train(img, x, y, cars, body, stripe, win)
-  for i = 0, cars - 1 do
-    local cx = x + i * 46
-    rect(img, cx, y - 13, 44, 13, body)
-    rect(img, cx + 1, y - 14, 42, 1, body)
-    rect(img, cx, y - 4, 44, 2, stripe)
-    for wx = cx + 4, cx + 36, 8 do rect(img, wx, y - 11, 5, 4, win) end
-    rect(img, cx + 6, y, 6, 2, body)
-    rect(img, cx + 32, y, 6, 2, body)
+local function line(img, x1, y1, x2, y2, c, thick)
+  local n = math.max(math.abs(x2 - x1), math.abs(y2 - y1))
+  for i = 0, n do
+    local t = n == 0 and 0 or i / n
+    local x, y = math.floor(x1 + (x2 - x1) * t + 0.5), math.floor(y1 + (y2 - y1) * t + 0.5)
+    rect(img, x, y, thick or 1, thick or 1, c)
   end
-  -- A sloped nose on the leading car.
-  local nose = x + cars * 46 - 2
-  rect(img, nose, y - 11, 3, 11, body)
-  rect(img, nose + 3, y - 8, 2, 8, body)
 end
 
--- ---------- Palettes ----------
--- The sun and moon get an image of their own (sun.png), drawn once between the sky and layer 2: the sky is
--- stretched to fit and layer 2 tiles, so either would warp the sun or repeat it on a wide screen.
--- Palettes are sky top and bottom, then silhouette colours from the farthest layer (2) to the nearest (5).
+-- Dotonbori's giant crab, clinging to the front of its restaurant over the canal walk: a broad shell, four
+-- legs a side bent at the knee, two claws raised and eyes on stalks. Below it a sign and a lit doorway.
+local function crabHouse(img, x, top, base, wall, ink, door, shell, belly, eye)
+  local w = 76
+  rect(img, x, top, w, base - top, wall)
+  rect(img, x - 2, top, w + 4, 3, wall)
+  local cx, cy = x + w // 2, top + 30
+  for _, s in ipairs({ -1, 1 }) do
+    for i = 0, 3 do
+      local sx, sy = cx + s * (9 + i * 3), cy + 3
+      local kx, ky = cx + s * (21 + i * 5), cy - 7 + i * 4
+      local fx, fy = cx + s * (25 + i * 6), cy + 9 + i * 3
+      line(img, sx, sy, kx, ky, shell, 2)
+      line(img, kx, ky, fx, fy, shell, 1)
+    end
+    -- The claw: an arm up and out, a heavy palm and two pincer tips with a gap between.
+    local ex, ey = cx + s * 17, cy - 14
+    line(img, cx + s * 8, cy - 4, ex, ey, shell, 3)
+    disc(img, ex + s * 2, ey - 5, 4, shell)
+    line(img, ex, ey - 8, ex - s * 2, ey - 15, shell, 2)
+    line(img, ex + s * 5, ey - 8, ex + s * 7, ey - 14, shell, 2)
+  end
+  for dy = -8, 8 do
+    local hw = math.floor(17 * math.sqrt(1 - (dy / 8.5) ^ 2))
+    rect(img, cx - hw, cy + dy, 2 * hw + 1, 1, dy > 3 and belly or shell)
+  end
+  for _, s in ipairs({ -1, 1 }) do
+    rect(img, cx + s * 4, cy - 12, 1, 5, shell)
+    rect(img, cx + s * 4 - 1, cy - 14, 3, 3, eye)
+    px(img, cx + s * 4, cy - 13, wall)
+  end
+  -- The name board: a lit band with blocky made-up characters.
+  rect(img, x + 6, top + 50, w - 12, 12, ink)
+  for gx = x + 10, x + w - 16, 9 do
+    for k = 0, 8 do
+      if rnd() < 0.5 then px(img, gx + k % 3 * 2, top + 52 + k // 3 * 3, wall); px(img, gx + k % 3 * 2 + 1, top + 52 + k // 3 * 3, wall) end
+    end
+  end
+  rect(img, x + w // 2 - 10, top + 68, 20, 14, door)
+  rect(img, x + w // 2, top + 68, 1, 14, wall)
+  rect(img, x + w // 2 - 10, top + 68, 20, 2, wall)
+end
 
-local function palette(time, day, night)
-  return time == 'day' and day or night
+-- The Umeda Sky Building: two slab towers joined at the top by the Floating Garden, a bridge with a round
+-- opening in it, and by skyways halfway up.
+local function umedaSky(img, cx, base, h, c, win, lit)
+  local top = base - h
+  for _, lx in ipairs({ cx - 24, cx + 8 }) do
+    rect(img, lx, top, 16, h, c)
+    for wy = top + 12, math.min(base - 4, WINDOW_FLOOR), 4 do
+      for wx = lx + 2, lx + 12, 3 do
+        if rnd() < (lit and 0.45 or 0.6) then rect(img, wx, wy, 2, 2, win) end
+      end
+    end
+  end
+  rect(img, cx - 26, top, 52, 9, c)
+  rect(img, cx - 26, top + 9, 52, 1, win)
+  local clear = pc.rgba(0, 0, 0, 0)
+  for dy = -4, 4 do
+    for dx = -5, 5 do
+      if dx * dx + dy * dy <= 20 then img:drawPixel(cx + dx, top + 4 + dy, clear) end
+    end
+  end
+  line(img, cx - 8, top + 30, cx + 8, top + 42, c, 2)
+  line(img, cx - 8, top + 52, cx + 8, top + 40, c, 2)
+end
+
+-- Abeno Harukas: Japan's tallest building, a glass tower stepping back in three blocks.
+local function harukas(img, x, base, c, edge, win, litChance)
+  local blocks = { { 0, 34, 76 }, { 6, 26, 48 }, { 12, 16, 30 } }
+  local y = base
+  for _, b in ipairs(blocks) do
+    rect(img, x + b[1], y - b[3], b[2], b[3], c)
+    rect(img, x + b[1] + b[2] - 2, y - b[3], 2, b[3], edge)
+    for wy = y - b[3] + 3, math.min(y - 3, WINDOW_FLOOR), 4 do
+      for wx = x + b[1] + 2, x + b[1] + b[2] - 5, 3 do
+        if rnd() < litChance then rect(img, wx, wy, 2, 2, win) end
+      end
+    end
+    y = y - b[3]
+  end
+  rect(img, x + 19, y - 8, 1, 8, c)
+end
+
+-- Tsutenkaku, Shinsekai's tower: an arched base on four legs, an octagonal shaft, the observation deck at the
+-- top with its lit band, and the mast.
+local function tsutenkaku(img, cx, base, c, band, lit)
+  rect(img, cx - 15, base - 18, 31, 18, c)
+  rect(img, cx - 17, base - 20, 35, 3, c)
+  local clear = pc.rgba(0, 0, 0, 0)
+  for y = base - 12, base - 1 do
+    local hw = y < base - 9 and 4 or 6
+    for dx = -hw, hw do img:drawPixel(cx + dx, y, clear) end
+  end
+  local top = base - 86
+  for y = top + 14, base - 20 do
+    local hw = math.floor(4 + 3 * (y - top - 14) / (base - 34 - top))
+    rect(img, cx - hw, y, 2 * hw + 1, 1, c)
+    if y % 6 == 0 then rect(img, cx - hw + 1, y, 2 * hw - 1, 1, band) end
+  end
+  rect(img, cx - 9, top, 19, 14, c)
+  rect(img, cx - 10, top + 13, 21, 2, c)
+  rect(img, cx - 8, top + 4, 17, 4, lit)
+  rect(img, cx - 6, top - 4, 13, 4, c)
+  rect(img, cx, top - 16, 1, 12, c)
+end
+
+-- A board of blocky made-up characters.
+local function board(img, x, y, w, h, bg, ink)
+  rect(img, x, y, w, h, bg)
+  for gx = x + 2, x + w - 6, 7 do
+    for k = 0, 8 do
+      if rnd() < 0.5 then rect(img, gx + k % 3 * 2, y + 2 + k // 3 * 2, 1, 1, ink) end
+    end
+  end
+end
+
+-- The rest of the Dotonbori block around the crab: neighbours crowded with signs. From the left: a narrow
+-- building stacked with boards and a vertical sign, a low shop with a billboard on its roof, then past the crab
+-- a restaurant with a great pufferfish lantern hanging from its front, and the tallest, with a rooftop sign.
+local function dotonbori(img, wall, inks, glow, door, fugu, spot, eye)
+  -- Narrow building, boards stacked up its front.
+  rect(img, 330, 184, 30, 88, wall)
+  for i = 0, 3 do board(img, 333, 190 + i * 11, 24, 8, inks[i % #inks + 1], wall) end
+  sign(img, 352, 178, 7, 34, wall, inks[3], glow and glow[3])
+  rect(img, 336, 236, 18, 16, door)
+  -- Low shop with a roof billboard on legs.
+  rect(img, 361, 208, 32, 64, wall)
+  rect(img, 363, 186, 28, 16, wall)
+  rect(img, 365, 188, 24, 12, inks[2])
+  rect(img, 368, 202, 2, 6, wall); rect(img, 384, 202, 2, 6, wall)
+  board(img, 364, 212, 26, 8, inks[4], wall)
+  rect(img, 365, 224, 24, 2, inks[1])
+  rect(img, 366, 230, 22, 22, door)
+  -- The fugu restaurant: its lantern, a round spotted fish with fins, tail and a pout.
+  rect(img, 472, 190, 40, 82, wall)
+  local fx, fy = 492, 210
+  rect(img, fx, 190, 1, 6, wall)
+  for _, s in ipairs({ -1, 1 }) do
+    for i = 0, 4 do rect(img, fx + s * (12 + i), fy - 3 + i, 1, 7 - 2 * i, fugu) end
+  end
+  disc(img, fx, fy, 11, fugu)
+  for _, d in ipairs({ { -5, -6 }, { 2, -8 }, { 6, -3 }, { -7, 1 }, { 4, 4 }, { -2, 6 }, { 0, -2 } }) do
+    px(img, fx + d[1], fy + d[2], spot)
+  end
+  rect(img, fx - 7, fy - 3, 3, 3, eye); px(img, fx - 6, fy - 2, wall)
+  rect(img, fx - 12, fy + 1, 2, 3, spot)
+  board(img, 476, 226, 32, 8, inks[5], wall)
+  rect(img, 480, 236, 24, 16, door)
+  for nx = 482, 502, 5 do rect(img, nx, 236, 4, 7, inks[1]) end
+  -- The tallest, with a framed sign on the roof.
+  rect(img, 514, 172, 32, 100, wall)
+  rect(img, 516, 158, 28, 12, inks[4])
+  rect(img, 516, 158, 28, 1, wall); rect(img, 516, 169, 28, 1, wall)
+  rect(img, 520, 170, 2, 2, wall); rect(img, 538, 170, 2, 2, wall)
+  sign(img, 516, 178, 7, 40, wall, inks[2], glow and glow[2])
+  for wy = 180, WINDOW_FLOOR - 4, 7 do
+    for wx = 528, 540, 6 do rect(img, wx, wy, 3, 4, door) end
+  end
+end
+
+-- A string of paper lanterns hung between two posts, the kind that line the canal walks.
+local function lanterns(img, x1, x2, y, sag, c, paper, glow)
+  wire(img, x1, y, x2, y, sag, c)
+  for x = x1 + 8, x2 - 8, 12 do
+    local t = (x - x1) / (x2 - x1)
+    local ly = math.floor(y + sag * 4 * t * (1 - t)) + 1
+    rect(img, x - 2, ly + 1, 5, 7, paper)
+    rect(img, x - 3, ly + 2, 7, 5, paper)
+    rect(img, x - 1, ly, 3, 1, c); rect(img, x - 1, ly + 8, 3, 1, c)
+    if glow then rect(img, x - 4, ly + 3, 9, 3, glow) end
+  end
 end
 
 -- ---------- Scene 1: Mount Fuji, a pagoda and cherry blossom ----------
@@ -408,7 +362,11 @@ local function sceneFuji(time)
   srand(903)
   out[3] = layer()
   local land3 = hills(out[3], 228, 9, hex(p[4]), 2.1, 3, 7)
-  pagoda(out.marks[3], 438, footing(land3, 423, 453), 5, hex(p[4]))
+  local farPagoda = footing(land3, 423, 453)
+  pagoda(out.marks[3], 438, farPagoda, 5, night and mix(p[4], '#000000', 0.35) or hex(p[4]))
+  if night then
+    for i = 1, 3 do rect(out.marks[3], 437, farPagoda - (i - 1) * 15 - 6, 3, 2, lit) end
+  end
   for _, x in ipairs({ 40, 62, 92, 300, 330, 520, 548 }) do pine(out[3], x, footing(land3, x, x + 1), ri(16, 24), hex(p[4])) end
 
   srand(904)
@@ -458,7 +416,7 @@ local function sceneNeon(time)
   if night then moon(out.sun, 280, 54, 12) else sun(out.sun, 280, 60, 14, '#fffbe8', '#ffe9c4') end
   skyline(out[2], 120, 190, 14, 30, H, hex(p[3]), windows(3), litChance * 0.5)
   out.marks = { [2] = layer() }
-  skytree(out.marks[2], 150, 232, 168, hex(p[3]), night and hex('#9ad8ff') or mix(p[3], '#ffffff', 0.4))
+  skytree(out.marks[2], 150, 232, 168, night and hex(p[3]) or mix(p[3], p[4], 0.6), night and hex('#9ad8ff') or mix(p[3], '#ffffff', 0.4))
   tokyoTower(out.marks[2], 408, 232, 150,
     night and hex('#ff7a3c') or hex('#e8553f'),
     night and hex('#ffe9b0') or hex('#f6f1ea'))
@@ -504,64 +462,94 @@ local function sceneNeon(time)
   return out
 end
 
--- ---------- Scene 3: the railway through the suburbs at sunset ----------
+-- ---------- Scene 3: Osaka ----------
 
-local function sceneRail(time)
+local function sceneOsaka(time)
   local night = time == 'night'
   local p = palette(time,
-    { '#5d70b4', '#ffb38a', '#c58fa6', '#9a6f96', '#6a4f82', '#3d3160' },
-    { '#0a1030', '#1f3360', '#22305e', '#1a2550', '#121a3c', '#0a1026' })
-  local lit = night and hex('#ffd77a') or hex('#ffe3b8')
+    { '#8fb6e4', '#ffd9b8', '#b9b3cf', '#8f88b0', '#5f5a86', '#34305a' },
+    { '#0b0d2c', '#2c2050', '#272554', '#1e1c46', '#151436', '#0b0a22' })
+  local lit = night and hex('#ffd77a') or hex('#ffe9c4')
   local out = {}
 
   srand(1101)
-  out[1] = sky(p[1], p[2], 10)
-  if night then stars(out[1], 130) end
+  out[1] = sky(p[1], p[2], 9)
+  if night then stars(out[1], 100) end
 
+  -- The city far off: Umeda with its Sky Building on the left, Abeno Harukas on the right.
   srand(1102)
   out[2] = layer()
   out.sun = layer()
-  if night then moon(out.sun, 300, 58, 13) else sun(out.sun, 300, 190, 26, '#fff1c9', '#ffd49a') end
-  hills(out[2], 196, 26, hex(p[3]), 0.4, 1, 3)
-  hills(out[2], 214, 14, mix(p[3], p[4], 0.5), 2.6, 2, 5)
+  if night then moon(out.sun, 132, 58, 13) else sun(out.sun, 132, 66, 16, '#fffbe8', '#ffe6c4') end
+  skyline(out[2], 150, 200, 14, 30, H, hex(p[3]), night and lit or mix(p[3], '#ffffff', 0.2), night and 0.18 or 0.3)
+  out.marks = { [2] = layer() }
+  local tower = night and hex('#2c2a5c') or mix(p[3], p[4], 0.35)
+  umedaSky(out.marks[2], 70, 232, 120, tower, night and lit or mix(p[3], '#ffffff', 0.45), night)
+  harukas(out.marks[2], 478, 232, tower, night and hex('#3c3a74') or mix(p[3], '#ffffff', 0.3),
+    night and lit or mix(p[3], '#ffffff', 0.4), night and 0.3 or 0.5)
 
+  -- The castle park: the keep on its wall over the trees, and Tsutenkaku beyond.
   srand(1103)
   out[3] = layer()
-  skyline(out[3], 196, 218, 10, 22, H, hex(p[4]), night and lit or mix(p[4], '#ffffff', 0.2), night and 0.3 or 0.4)
-  for _, x in ipairs({ 70, 250, 430 }) do pole(out[3], x, 232, 40, hex(p[4])) end
+  local park = hills(out[3], 214, 3, hex(p[4]), 0.9, 2, 5)
+  for x = 0, W - 1, 7 do disc(out[3], x, park(x) - ri(2, 6), ri(4, 7), hex(p[4])) end
+  out.marks[3] = layer()
+  osakaCastle(out.marks[3], 312, footing(park, 236, 388),
+    night and hex('#3a3c66') or mix(p[4], '#ffffff', 0.15), night and hex('#2c2d52') or mix(p[4], p[5], 0.35),
+    night and hex('#dfe2f0') or hex('#f7f4ee'),
+    night and hex('#2f5a5e') or hex('#4f8f86'),
+    night and hex('#d9b25a') or hex('#e2bd55'),
+    night and lit or hex('#5b6a78'))
+  tsutenkaku(out.marks[3], 150, footing(park, 133, 167), night and hex('#26244e') or mix(p[4], p[5], 0.3),
+    night and hex('#3a3870') or mix(p[4], p[5], 0.55), night and hex('#7fe6ff') or mix(p[4], '#ffffff', 0.5))
 
+  -- Dotonbori: low shopfronts along the canal, awnings and tall signs, and the canal itself.
   srand(1104)
   out[4] = layer()
-  ground(out[4], 250, hex(p[5]))
-  viaduct(out[4], 210, 250, hex(p[5]))
-  out.marks = { [4] = layer() }
-  out.behind = { [4] = true }
-  train(out.marks[4], 70, 207, 4,
-    night and hex('#2b3a6a') or hex('#f1ece4'),
-    night and hex('#ff7a3c') or hex('#e8553f'),
-    lit)
-  -- Overhead line masts and the contact wire.
-  for x = 30, W - 1, 96 do
-    rect(out[4], x, 180, 1, 27, hex(p[5]))
-    rect(out[4], x - 4, 182, 9, 1, hex(p[5]))
+  local inks = { '#ff5c8f', '#5ce1ff', '#ffd84d', '#9dff8a', '#ff8a3c' }
+  local x, n = 0, 0
+  while x < W - 18 do
+    n = n + 1
+    local w, top = ri(20, 32), ri(224, 236)
+    w = math.min(w, W - x)
+    rect(out[4], x, top, w, H - top, hex(p[5]))
+    rect(out[4], x, top + 6, w, 2, night and hex(inks[(n + 2) % #inks + 1]) or mix(p[5], p[4], 0.5))
+    if n % 2 == 1 then
+      local ink = inks[(n - 1) // 2 % #inks + 1]
+      local sh = ri(22, 30)
+      sign(out[4], x + ri(3, w - 10), top - sh + 8, 7, sh, night and hex('#0b0920') or hex(p[6]),
+        night and hex(ink) or mix(ink, p[5], 0.35), night and hex(ink, 70) or nil)
+    end
+    x = x + w + 1
   end
-  rect(out[4], 0, 186, W, 1, hex(p[5]))
+  rect(out[4], 0, 244, W, 8, night and hex('#1c2250') or mix(p[5], p[4], 0.35))
+  for _ = 1, 40 do rect(out[4], ri(0, W - 1), 245 + ri(0, 5), ri(3, 8), 1, night and hex('#4a4f8a') or mix(p[4], '#ffffff', 0.35)) end
 
+  -- The canal walk: posts, strings of lanterns and the railing.
   srand(1105)
   out[5] = layer()
   ground(out[5], 272, hex(p[6]))
-  local x = 4
-  while x < W - 30 do
-    local w, h = ri(18, 30), ri(14, 22)
-    house(out[5], x, 272, w, h, hex(p[6]), mix(p[6], p[5], 0.45), lit)
-    x = x + w + ri(10, 34)
+  rect(out[5], 0, 258, W, 2, hex(p[6]))
+  for x = 2, W - 1, 8 do rect(out[5], x, 258, 2, 14, hex(p[6])) end
+  local paper = night and hex('#ff6a4a') or hex('#e8553f')
+  for x = 0, W - 1, 96 do
+    rect(out[5], x, 222, 3, 50, hex(p[6]))
+    rect(out[5], x - 3, 222, 9, 2, hex(p[6]))
+    lanterns(out[5], x + 2, x + 96, 225, 10, hex(p[6]), paper, night and hex('#ffb070', 70) or nil)
   end
-  for _ = 1, 14 do disc(out[5], ri(0, W - 1), 270, ri(4, 7), hex(p[6])) end
-  for px0 = 88, W - 1, 144 do pole(out[5], px0, 272, 58, hex(p[6])) end
-  for px0 = 88, W - 1, 144 do
-    wire(out[5], px0 - 5, 217, px0 + 139, 217, 10, hex(p[6]))
-    wire(out[5], px0 + 7, 217, px0 + 151, 217, 8, hex(p[6]))
+  -- The crab restaurant, set between two lantern posts.
+  out.marks[5] = layer()
+  crabHouse(out.marks[5], 394, 170, 272, mix(p[6], p[5], 0.25),
+    night and hex('#ffd84d') or mix('#ffd84d', p[5], 0.3), night and hex('#ffb86b') or mix(p[6], '#ffffff', 0.2),
+    night and hex('#ff5a3c') or hex('#e0452f'), night and hex('#ffb08a') or hex('#f4a07a'), hex('#ffffff'))
+  local blockInks, blockGlow = {}, night and {} or nil
+  for i, ink in ipairs({ '#ff5c8f', '#5ce1ff', '#ffd84d', '#9dff8a', '#ff8a3c' }) do
+    blockInks[i] = night and hex(ink) or mix(ink, p[5], 0.3)
+    if night then blockGlow[i] = hex(ink, 70) end
   end
+  dotonbori(out.marks[5], mix(p[6], p[5], 0.25), blockInks, blockGlow,
+    night and hex('#ffb86b') or mix(p[6], '#ffffff', 0.2),
+    night and hex('#f4ead0') or hex('#f6efd8'), night and hex('#8a7a56') or hex('#9a8a62'), hex('#ffffff'))
   return out
 end
 
@@ -666,7 +654,8 @@ local function sceneBamboo(time)
   out.marks = { [4] = layer() }
   out.behind = { [4] = true }
   teaHouse(out.marks[4], 300, footing(land, 300, 339), hex(p[5]), mix(p[5], p[6], 0.6), lit)
-  torii(out.marks[4], 124, footing(land, 109, 139), 1.5, night and hex('#7a2238') or hex('#d8455a'))
+  -- The black gate of Nonomiya Shrine, in the grove: dark, unpainted wood, not the usual red.
+  torii(out.marks[4], 124, footing(land, 109, 139), 1.5, night and hex('#3e322a') or hex('#3b2f28'))
   grove(out[4], 250, 58, 14, 5, 2, 28, hex(p[5]), joint(5), hex(p[5]))
   if night then
     -- Fireflies. Drawn last so the extra random numbers cannot shift anything else in the layer.
@@ -692,36 +681,4 @@ local function sceneBamboo(time)
   return out
 end
 
--- ---------- Output ----------
-
--- A landmark marked `behind` sits behind everything else in its layer (hills, stalks, masts): clear
--- whatever of it the layer covers, since the landmark image is drawn on top of the layer.
-local function tuckBehind(mark, img)
-  local clear = pc.rgba(0, 0, 0, 0)
-  for y = 0, H - 1 do
-    for x = 0, W - 1 do
-      if pc.rgbaA(img:getPixel(x, y)) > 0 then mark:drawPixel(x, y, clear) end
-    end
-  end
-end
-
-local SCENES = { [1] = sceneFuji, [2] = sceneNeon, [3] = sceneRail, [4] = sceneBamboo }
-
-local written = 0
-for set, build in pairs(SCENES) do
-  for _, time in ipairs({ 'day', 'night' }) do
-    local layers = build(time)
-    for i, img in ipairs(layers) do
-      img:saveAs(OUT .. '/' .. set .. '/' .. time .. '/' .. i .. '.png')
-      written = written + 1
-    end
-    layers.sun:saveAs(OUT .. '/' .. set .. '/' .. time .. '/sun.png')
-    written = written + 1
-    for n, mark in pairs(layers.marks or {}) do
-      if layers.behind and layers.behind[n] then tuckBehind(mark, layers[n]) end
-      mark:saveAs(OUT .. '/' .. set .. '/' .. time .. '/' .. n .. '-landmark.png')
-      written = written + 1
-    end
-  end
-end
-print('wrote ' .. written .. ' layers to ' .. OUT)
+K.write({ [1] = sceneFuji, [2] = sceneNeon, [3] = sceneOsaka, [4] = sceneBamboo })

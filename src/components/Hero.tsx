@@ -6,8 +6,9 @@ import { useArcade } from './ArcadeProvider';
 import Petals from './Petals';
 import Mascot from './Mascot';
 import FallenLantern from './FallenLantern';
-import { SCENE_COUNT, TAGLINE } from '@/lib/site';
+import { SCENE_COUNT, SCENE_NAMES, TAGLINE } from '@/lib/site';
 import { Backdrop } from '@/game/backdrop';
+import { markSceneSeen } from '@/game/profile';
 
 export default function Hero() {
   const { isOpen, openGame, scores, scoreState, scene, nextScene, fallenLantern } = useArcade();
@@ -21,11 +22,24 @@ export default function Hero() {
     const canvas = canvasRef.current;
     const el = sceneRef.current;
     if (!canvas || !el) return;
-    const backdrop = new Backdrop(canvas, (road) => {
+    // The title and tagline, which the sun and the far landmark keep out from behind.
+    const keepClear = () => {
+      const hero = el.closest('.hero');
+      const boxes = [hero?.querySelector('.wordmark'), hero?.querySelector('.tagline')]
+        .filter((node): node is Element => !!node)
+        .map((node) => node.getBoundingClientRect());
+      if (!boxes.length) return null;
+      const left = Math.min(...boxes.map((b) => b.left)), right = Math.max(...boxes.map((b) => b.right));
+      const top = Math.min(...boxes.map((b) => b.top)), bottom = Math.max(...boxes.map((b) => b.bottom));
+      return new DOMRect(left, top, right - left, bottom - top);
+    };
+    const backdrop = new Backdrop(canvas, (road, set) => {
       for (const [time, palette] of Object.entries(road)) {
         for (const [name, colour] of Object.entries(palette)) el.style.setProperty(`--road-${name}-${time}`, colour);
       }
-    });
+      // Counted for Voyager only once its art is actually showing, not when a fast click skips past it.
+      markSceneSeen(set, SCENE_COUNT);
+    }, keepClear);
     backdropRef.current = backdrop;
     return () => {
       backdrop.destroy();
@@ -82,7 +96,7 @@ export default function Hero() {
 
       <button type="button" className="scene-switch" onClick={nextScene} aria-label="Switch to the next background scene">
         <Shuffle className="size-4" aria-hidden="true" />
-        Scene {scene}/{SCENE_COUNT}
+        {SCENE_NAMES[scene]} · {scene}/{SCENE_COUNT}
       </button>
     </section>
   );

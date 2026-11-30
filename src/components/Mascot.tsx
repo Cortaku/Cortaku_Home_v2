@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { loadSkinSheet } from '@/game/skins';
-import { useProfile } from '@/game/profile';
+import { findSecret, useProfile } from '@/game/profile';
 
 const FRAMES = 7;
 const COLUMNS = 5;
 const FRAME_MS = 120;
 const IDLE_MS = 7000;
+/** Jumps in one visit that find the Springy skin. */
+const SPRINGY_JUMPS = 30;
 
 const LINES = [
   'psst… press space',
@@ -20,6 +22,7 @@ const LINES = [
 export default function Mascot({ paused }: { paused: boolean }) {
   const spriteRef = useRef<HTMLSpanElement>(null);
   const [hopping, setHopping] = useState(false);
+  const jumps = useRef(0);
   const [line, setLine] = useState<string | null>(null);
   const { skin } = useProfile();
   const [sheet, setSheet] = useState<{ skin: string; url: string } | null>(null);
@@ -71,7 +74,11 @@ export default function Mascot({ paused }: { paused: boolean }) {
       type="button"
       className={`mascot${hopping ? ' is-hopping' : ''}`}
       aria-label="Make the robot jump"
-      onClick={() => setHopping(true)}
+      onClick={() => {
+        setHopping(true);
+        jumps.current += 1;
+        if (jumps.current === SPRINGY_JUMPS) findSecret('springy');
+      }}
       onAnimationEnd={() => setHopping(false)}
     >
       {line && <span className="mascot-bubble">{line}</span>}

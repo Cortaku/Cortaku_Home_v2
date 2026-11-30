@@ -32,7 +32,7 @@ export default function NotFound() {
               LANDMARK_LAYERS[SCENE].includes(n) && (
                 <div
                   key={`mark-${n}`}
-                  className="scene-layer"
+                  className={`scene-layer scene-mark-${n}`}
                   style={{
                     backgroundImage: `url(/game-assets/Backgrounds/${SCENE}/${time}/${n}-landmark.png)`,
                     backgroundRepeat: 'no-repeat',

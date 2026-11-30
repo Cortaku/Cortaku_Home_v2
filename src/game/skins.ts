@@ -15,6 +15,8 @@ export type Skin = {
   unlockAt: number;
   /** Unlocked by finding something on the site instead (see Profile.secrets). */
   secret?: boolean;
+  /** For a secret skin, the clue shown until it's found. */
+  hint?: string;
   /** Casing and screen colours. Omitted for the original art. */
   body?: Rgb;
   screen?: Rgb;
@@ -27,8 +29,15 @@ export const SKINS: Skin[] = [
   { id: 'sunset', name: 'Sunset', unlockAt: 1800, body: [255, 160, 72], screen: [255, 240, 196] },
   { id: 'midnight', name: 'Midnight', unlockAt: 3500, body: [92, 96, 205], screen: [120, 248, 255] },
   { id: 'gold', name: 'Gold', unlockAt: 10000, body: [255, 208, 64], screen: [255, 251, 222] },
-  // Caught the moon rabbit.
-  { id: 'tsuki', name: 'Tsuki', unlockAt: Infinity, secret: true, body: [204, 198, 232], screen: [255, 176, 206] },
+  // Caught the moon rabbit (MoonRabbit).
+  { id: 'tsuki', name: 'Tsuki', unlockAt: Infinity, secret: true, hint: 'Something on this page might be worth catching…', body: [204, 198, 232], screen: [255, 176, 206] },
+  // Made the robot in the hero jump 30 times in one visit (Mascot).
+  { id: 'springy', name: 'Springy', unlockAt: Infinity, secret: true, hint: 'Someone on this page really likes to jump…', body: [64, 200, 224], screen: [255, 236, 140] },
+  // Saw every scene with the hero's scene button (Hero).
+  { id: 'voyager', name: 'Voyager', unlockAt: Infinity, secret: true, hint: 'Every place has its story. Have you seen them all?', body: [200, 70, 74], screen: [255, 226, 160] },
+  // Typed the Konami code on any page (ArcadeProvider), which also throws the confetti party. In the
+  // colours of the Super NES: light grey casing, purple face like its buttons.
+  { id: 'retro', name: 'Retro', unlockAt: Infinity, secret: true, hint: 'Some codes never go out of style…', body: [204, 202, 212], screen: [122, 94, 180] },
 ];
 
 function getSkin(id: string): Skin {

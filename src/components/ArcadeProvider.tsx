@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import { useTheme } from 'next-themes';
 import { DEFAULT_SCENE, SCENE_COUNT } from '@/lib/site';
 import { fetchScores, type Score } from '@/lib/scores';
+import { findSecret } from '@/game/profile';
 
 const JumpGame = dynamic(() => import('./JumpGame'), { ssr: false });
 
@@ -105,7 +106,7 @@ export default function ArcadeProvider({ children }: { children: React.ReactNode
     document.documentElement.toggleAttribute('data-arcade-open', isOpen);
   }, [isOpen]);
 
-  // Space starts the game; the Konami code throws a party.
+  // Space starts the game; the Konami code throws a party, and finds the Retro skin.
   useEffect(() => {
     let progress = 0;
     const onKey = (e: KeyboardEvent) => {
@@ -115,6 +116,7 @@ export default function ArcadeProvider({ children }: { children: React.ReactNode
       if (progress === KONAMI.length) {
         progress = 0;
         party();
+        findSecret('retro');
         return;
       }
       if (e.code === 'Space' && !e.repeat && !isTyping(e.target) && window.scrollY < 80) {

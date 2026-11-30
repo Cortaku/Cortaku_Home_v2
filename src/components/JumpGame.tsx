@@ -11,6 +11,7 @@ import { SKINS, loadSkinSheet } from '@/game/skins';
 import { dailyBestOn, getProfile, recordRun, todayKey, updateProfile, useProfile } from '@/game/profile';
 import { requestRun, submitScore, type RunTicket, type SubmitResult } from '@/lib/scores';
 import { watchPixelRatio } from '@/lib/pixel-ratio';
+import { DEFAULT_SCENE, SCENE_NAMES } from '@/lib/site';
 import ScoreBoard from './ScoreBoard';
 import SkinPicker from './SkinPicker';
 
@@ -86,6 +87,8 @@ export default function JumpGame({ onExit, gameTheme, backgroundSet = 1 }: Props
   const [saveError, setSaveError] = useState('');
   const [shared, setShared] = useState(false);
   const [starting, setStarting] = useState(false);
+  /** The place the run has just come to, shown briefly; `id` restarts the caption for each new one. */
+  const [place, setPlace] = useState<{ id: number; name: string } | null>(null);
   /** UTC date of the current or last run, so a daily run that crosses midnight keeps its own day. */
   const [runDay, setRunDay] = useState(todayKey);
 
@@ -125,6 +128,10 @@ export default function JumpGame({ onExit, gameTheme, backgroundSet = 1 }: Props
     if (scoreRef.current) scoreRef.current.textContent = score.toLocaleString();
   });
 
+  const handlePlace = useEffectEvent((set: number) => {
+    setPlace((previous) => ({ id: (previous?.id ?? 0) + 1, name: SCENE_NAMES[set] ?? '' }));
+  });
+
   const handleSound = useEffectEvent((sound: 'jump' | 'death' | 'zone') => {
     const audio = audioRef.current;
     if (sound === 'zone') audio?.chime();
@@ -144,6 +151,7 @@ export default function JumpGame({ onExit, gameTheme, backgroundSet = 1 }: Props
         onPhase: (next) => handlePhase(next),
         onScore: (score) => handleScore(score),
         onSound: (sound) => handleSound(sound),
+        onPlace: (set) => handlePlace(set),
       },
       { baseSet, baseTime, debug: window.location.search.includes('hitbox') },
     );
@@ -235,7 +243,10 @@ export default function JumpGame({ onExit, gameTheme, backgroundSet = 1 }: Props
     setRunDay(day);
     // Without a ticket (offline) the run still plays, it just can't be posted.
     const endlessSeed = ticket?.seed ?? (Math.random() * 2 ** 32) >>> 0;
-    engine.start(nextMode === 'daily' ? dailySeed(day) : endlessSeed);
+    // Both modes travel the scenes in an order shuffled by the run's seed. An endless run sets off from the scene
+    // the game opened with; the daily run sets off from the main scene, so the whole trip is the same for everyone.
+    if (nextMode === 'daily') engine.start(dailySeed(day), DEFAULT_SCENE);
+    else engine.start(endlessSeed);
   };
 
   const resume = () => {
@@ -355,6 +366,9 @@ export default function JumpGame({ onExit, gameTheme, backgroundSet = 1 }: Props
       <div className="game-stage">
         <div className="game-screen">
           <canvas ref={canvasRef} className="game-canvas" width={VIEW_W} height={VIEW_H} />
+          {place && (phase === 'running' || phase === 'paused') && (
+            <p key={place.id} className="game-place" role="status">{place.name}</p>
+          )}
 
           <div className="game-hud">
             <div className="game-score" style={{ visibility: phase === 'idle' ? 'hidden' : 'visible' }}>

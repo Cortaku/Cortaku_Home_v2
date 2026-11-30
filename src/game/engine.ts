@@ -7,7 +7,8 @@ import { LAYER_SPEEDS, OBSTACLE_PAD, buildObstacleSprites, loadScene, type DayTi
 import { DEFAULT_ROAD, drawRoad } from './road';
 import { encodeInput } from './replay';
 import { SPRITE_COLUMNS, SPRITE_FRAMES, SPRITE_ROWS, type SkinSheet } from './skins';
-import { SCENE_COUNT } from '@/lib/site';
+import { sceneOrder } from './scenes';
+import { LANDMARK_FOCUS, SCENE_COUNT } from '@/lib/site';
 
 export type Phase = 'idle' | 'running' | 'paused' | 'dying' | 'over';
 
@@ -15,6 +16,8 @@ export type EngineHooks = {
   onPhase: (phase: Phase) => void;
   onScore: (score: number) => void;
   onSound: (name: 'jump' | 'death' | 'zone') => void;
+  /** A run has just entered scene set `set`: at its start, and at every new zone. */
+  onPlace: (set: number) => void;
 };
 
 export type EngineOptions = {
@@ -30,7 +33,7 @@ type Particle = { life: number; max: number; x: number; y: number; vx: number; v
 const RUN_FRAME_SECONDS = 0.12;
 const HIT_STOP = 0.09;
 const DEATH_SECONDS = 0.85;
-const SCENE_FADE_SECONDS = 1.4;
+const SCENE_FADE_SECONDS = 0.9;
 const IDLE_SPEED = 90;
 const MAX_PIXEL_WIDTH = 1920;
 
@@ -60,6 +63,10 @@ export class Engine {
   private idleDist = 0;
   private scene: Scene | null = null;
   private nextScene: Scene | null = null;
+  /** For each scene on screen, which of every two tiles of each layer carries its landmark (see placeMarks). */
+  private readonly markTiles = new WeakMap<Scene, number[]>();
+  /** The scene set of each zone of this run (see sceneOrder); on the attract screen, just the opening one. */
+  private order: number[];
   private lastRoadDist = 0;
   private fade = 0;
 
@@ -86,6 +93,7 @@ export class Engine {
     if (!ctx) throw new Error('Canvas 2D is not available');
     this.ctx = ctx;
 
+    this.order = [options.baseSet];
     this.loadSceneFor(0, true);
     document.addEventListener('visibilitychange', this.onHidden);
     window.addEventListener('blur', this.onHidden);
@@ -109,7 +117,9 @@ export class Engine {
     return this.inputs.slice();
   }
 
-  start(seed: number) {
+  /** `firstSet` is the scene the run opens in: the one the game opened with unless given. */
+  start(seed: number, firstSet = this.options.baseSet) {
+    this.order = sceneOrder(firstSet, seed, SCENE_COUNT);
     this.bgBase += this.phase === 'idle' ? this.idleDist : this.sim.dist;
     this.idleDist = 0;
     this.sim.reset(seed);
@@ -125,6 +135,7 @@ export class Engine {
     this.loadSceneFor(0, false);
     this.setPhase('running');
     this.hooks.onScore(0);
+    this.hooks.onPlace(this.sceneFor(0)[0]);
   }
 
   /** Back to the attract screen. */
@@ -133,6 +144,7 @@ export class Engine {
     this.idleDist = 0;
     this.sim.reset(1);
     this.runId += 1;
+    this.order = [this.options.baseSet];
     this.tint = 0;
     this.shake = 0;
     for (const p of this.particles) p.life = 0;
@@ -272,6 +284,7 @@ export class Engine {
       } else if (event === 'zone') {
         this.loadSceneFor(this.sim.zone, false);
         this.hooks.onSound('zone');
+        this.hooks.onPlace(this.sceneFor(this.sim.zone)[0]);
       } else if (event === 'death') {
         this.shake = 10;
         this.deathTime = 0;
@@ -286,9 +299,9 @@ export class Engine {
     this.sim.events.length = 0;
   }
 
-  /** Each zone moves to the next scene set and flips day and night. */
+  /** Each zone moves to the next scene set in this run's order and flips day and night. */
   private sceneFor(zone: number): [number, DayTime] {
-    const set = ((this.options.baseSet - 1 + zone) % SCENE_COUNT) + 1;
+    const set = this.order[zone % this.order.length];
     const flipped: DayTime = this.options.baseTime === 'day' ? 'night' : 'day';
     return [set, zone % 2 === 0 ? this.options.baseTime : flipped];
   }
@@ -300,8 +313,10 @@ export class Engine {
       .then((scene) => {
         if (runId !== this.runId) return;
         if (immediate || !this.scene) {
+          this.placeMarks(scene);
           this.scene = scene;
         } else if (scene.key !== this.scene.key) {
+          this.placeMarks(scene);
           this.nextScene = scene;
           this.fade = 0;
         }
@@ -310,6 +325,25 @@ export class Engine {
     // Preload the next zone's scene.
     const [nextSet, nextTime] = this.sceneFor(zone + 1);
     loadScene(nextSet, nextTime).catch(() => {});
+  }
+
+  /**
+   * A landmark image is as wide as a tile and the view is one tile wide, so drawn in every tile there would
+   * be two of the same landmark on screen much of the time: one leaving, the next arriving. Each is drawn in
+   * every second tile instead. Which of the two is settled here, as the scene comes in: the tile whose landmark
+   * is in view now, or failing that the one about to arrive, so a slow far layer doesn't open on its empty tile.
+   */
+  private placeMarks(scene: Scene) {
+    const dist = this.bgBase + (this.phase === 'idle' ? this.idleDist : this.sim.dist);
+    const focus = LANDMARK_FOCUS[scene.set] ?? {};
+    this.markTiles.set(scene, scene.marks.map((mark, i) => {
+      if (!mark) return 0;
+      const scrolled = (dist * LAYER_SPEEDS[i]) / VIEW_W;
+      const tile = Math.floor(scrolled);
+      // Where the thing to look at sits on screen in the left of the two tiles in view, as a fraction of it.
+      const at = (focus[i + 1] ?? 288) / 576 - (scrolled - tile);
+      return (at > 0.2 ? tile : tile + 1) % 2;
+    }));
   }
 
   private emit(x: number, y: number, vx: number, vy: number, life: number, size: number, color: string) {
@@ -419,14 +453,17 @@ export class Engine {
     ctx.globalAlpha = alpha;
     ctx.drawImage(scene.layers[0], 0, 0, VIEW_W, VIEW_H);
     ctx.drawImage(scene.sun, 0, 0, VIEW_W, VIEW_H);
+    const markTiles = this.markTiles.get(scene);
     for (let i = 1; i < scene.layers.length; i++) {
-      const x = -this.snap((dist * LAYER_SPEEDS[i]) % VIEW_W);
+      const scrolled = dist * LAYER_SPEEDS[i];
+      const x = -this.snap(scrolled % VIEW_W);
       ctx.drawImage(scene.layers[i], x, 0, VIEW_W + 0.5, VIEW_H);
       ctx.drawImage(scene.layers[i], x + VIEW_W, 0, VIEW_W + 0.5, VIEW_H);
       const mark = scene.marks[i];
       if (mark) {
-        ctx.drawImage(mark, x, 0, VIEW_W + 0.5, VIEW_H);
-        ctx.drawImage(mark, x + VIEW_W, 0, VIEW_W + 0.5, VIEW_H);
+        // Of the two tiles in view, only the one whose turn it is carries the landmark.
+        const leftHasIt = Math.floor(scrolled / VIEW_W) % 2 === (markTiles?.[i] ?? 0);
+        ctx.drawImage(mark, leftHasIt ? x : x + VIEW_W, 0, VIEW_W + 0.5, VIEW_H);
       }
     }
     ctx.globalAlpha = 1;

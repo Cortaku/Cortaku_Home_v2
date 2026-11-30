@@ -16,9 +16,16 @@ export type Profile = {
   name: string;
   /** Secret skins found on the site. */
   secrets: string[];
+  /** Scene sets shown on the homepage so far, toward the Voyager skin. */
+  seen: number[];
 };
 
-const DEFAULTS: Profile = { best: 0, bestEver: 0, dailyDate: '', dailyBest: 0, skin: 'classic', muted: false, name: '', secrets: [] };
+const DEFAULTS: Profile = {
+  best: 0, bestEver: 0, dailyDate: '', dailyBest: 0, skin: 'classic', muted: false, name: '', secrets: [], seen: [],
+};
+
+/** Fired on window, with the skin id as detail, when a secret skin is found for the first time. */
+export const SECRET_FOUND = 'cortaku:secret';
 
 const KEY = 'cortaku.profile';
 /** Where the original game stored its high score. */
@@ -70,6 +77,20 @@ export function unlockSecret(id: string): boolean {
   if (secrets.includes(id)) return false;
   updateProfile({ secrets: [...secrets, id] });
   return true;
+}
+
+/** Unlocks a secret skin and, the first time, tells the page (see Secrets, which shows it). */
+export function findSecret(id: string) {
+  if (unlockSecret(id)) window.dispatchEvent(new CustomEvent(SECRET_FOUND, { detail: id }));
+}
+
+/** Notes that scene set `set` has been shown; seeing all `count` of them finds the Voyager skin. */
+export function markSceneSeen(set: number, count: number) {
+  const { seen } = read();
+  if (seen.includes(set)) return;
+  const next = [...seen, set];
+  updateProfile({ seen: next });
+  if (Array.from({ length: count }, (_, i) => i + 1).every((s) => next.includes(s))) findSecret('voyager');
 }
 
 /** The daily best for `day` (today by default); 0 if the stored one is from another day. */

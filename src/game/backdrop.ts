@@ -10,7 +10,7 @@
 // the same patch of hill) instead of repeating with its layer.
 import { loadScene, type DayTime, type Scene } from './assets';
 import type { RoadPalette } from './road';
-import { SUN_X } from '../lib/site';
+import { LANDMARK_FOCUS, LANDMARK_SPOTS, SUN_X } from '../lib/site';
 import { watchPixelRatio } from '../lib/pixel-ratio';
 
 /** Per layer, sky first: seconds to drift one tile (0 = still), and px of lean at full pointer offset. */
@@ -26,8 +26,50 @@ const LEAN_SECONDS = 0.15;
 const MAX_DPR = 2;
 
 type Pair = { set: number; day: Scene; night: Scene };
+type Box = { left: number; right: number; top: number; bottom: number };
+
+/**
+ * Where on a portrait screen the sun (or moon) goes, as fractions of the scene's width and height: up in the left
+ * corner under the header, clear of the title (which starts at 15% of the height, see .hero-copy) and of the
+ * lantern hanging on the right.
+ */
+const PORTRAIT_SUN = { x: 0.16, y: 0.095 };
+
+/** The middle and radius (with its halo) of the sun in each sun image, in image pixels; found once per image. */
+type SunDisc = { x: number; y: number; r: number };
+const sunCentres = new WeakMap<HTMLImageElement, SunDisc>();
+function sunCentre(img: HTMLImageElement): SunDisc {
+  const known = sunCentres.get(img);
+  if (known) return known;
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  let centre = { x: w / 2, y: h / 2, r: 20 };
+  if (ctx) {
+    ctx.drawImage(img, 0, 0);
+    const { data } = ctx.getImageData(0, 0, w, h);
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4 + 3] > 200) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      }
+    }
+    if (x1 >= 0) centre = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.max(x1 - x0, y1 - y0) / 2 + 6 };
+  }
+  sunCentres.set(img, centre);
+  return centre;
+}
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
+/** Remainder that is never negative. */
+const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 export class Backdrop {
   private readonly ctx: CanvasRenderingContext2D;
@@ -49,10 +91,14 @@ export class Backdrop {
 
   /**
    * The scenes on screen, oldest first: the first is drawn solid, each later one fades in over those below
-   * (fade 0 to 1). Switching again mid-fade just adds another, so nothing on screen jumps.
+   * (fade 0 to 1). Switching again mid-fade just adds another, so nothing on screen jumps. `shift` is how far
+   * along its drift each layer starts, in tiles (see shiftsFor).
    */
-  private scenes: { pair: Pair; fade: number }[] = [];
+  private scenes: { pair: Pair; fade: number; shift: number[] }[] = [];
   private sceneToken = 0;
+
+  /** What the scene should keep its sun and far landmark out from behind (the title), in canvas px. */
+  private clear: Box | null = null;
 
   private onScreen = true;
   private readonly resizer: ResizeObserver;
@@ -61,12 +107,14 @@ export class Backdrop {
   private readonly htmlWatcher: MutationObserver;
 
   /**
-   * `onScene` hears each scene's road colours as it starts to show, so the road (CSS) can change with the
-   * scene rather than ahead of it.
+   * `onScene` hears each scene set and its road colours as it starts to show, so the road (CSS) can change
+   * with the scene rather than ahead of it. `keepClear` gives the page box (the title) the sun and the far
+   * landmark shouldn't open behind.
    */
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly onScene?: (road: Record<DayTime, RoadPalette>) => void,
+    private readonly onScene?: (road: Record<DayTime, RoadPalette>, set: number) => void,
+    private readonly keepClear?: () => DOMRect | null,
   ) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D is not available');
@@ -109,13 +157,16 @@ export class Backdrop {
       .then(([day, night]) => {
         if (token !== this.sceneToken) return;
         const pair = { set, day, night };
+        // The title may have reflowed since the last resize (web fonts arriving).
+        this.measureClear();
+        const shift = this.shiftsFor(set);
         if (this.scenes.length && !this.reduced) {
           // No cap needed: each one is solid within SCENE_FADE_SECONDS, which drops everything under it.
-          this.scenes.push({ pair, fade: 0 });
+          this.scenes.push({ pair, fade: 0, shift });
         } else {
-          this.scenes = [{ pair, fade: 1 }];
+          this.scenes = [{ pair, fade: 1, shift }];
         }
-        this.onScene?.({ day: day.road, night: night.road });
+        this.onScene?.({ day: day.road, night: night.road }, set);
         this.draw();
         this.wake();
       })
@@ -185,13 +236,75 @@ export class Backdrop {
     const width = this.canvas.clientWidth;
     const height = this.canvas.clientHeight;
     if (width < 1 || height < 1) return;
+    const oldTile = (this.height * 16) / 9;
+    const oldPass = this.width ? this.passTiles(oldTile) : 0;
     this.width = width;
     this.height = height;
     this.dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     this.canvas.width = Math.round(width * this.dpr);
     this.canvas.height = Math.round(height * this.dpr);
+    this.measureClear();
+    // The head starts depend on the screen's size and the title's place on it, so they're checked again, but a
+    // layer only jumps if its landmark would now be out of view or behind the title.
+    for (const shown of this.scenes) {
+      if (oldPass) this.keepMarksPut(shown, oldTile, oldPass);
+      shown.shift = this.shiftsFor(shown.pair.set, shown.shift);
+    }
     // Resizing wipes the canvas.
     this.draw();
+  }
+
+  /**
+   * After a resize that changes the tiles per landmark pass, the same head start would put a landmark in a
+   * different tile (markX counts its turns modulo the pass). So each landmark layer moves on by whole tiles,
+   * which leaves its ground where it was, until its landmark is back where it was on the old screen.
+   */
+  private keepMarksPut(shown: { pair: Pair; shift: number[] }, oldTile: number, oldPass: number) {
+    const tile = (this.height * 16) / 9;
+    const passTiles = this.passTiles(tile);
+    if (passTiles === oldPass) return;
+    for (const layer of Object.keys(LANDMARK_FOCUS[shown.pair.set] ?? {})) {
+      const i = Number(layer) - 1;
+      const turns = this.time / SECONDS[i] + shown.shift[i];
+      // Where it was, scaled to the new tile size (everything scales with the screen's height).
+      const was = ((this.markX(turns, oldTile, oldPass) + BLEED) / oldTile) * tile - BLEED;
+      // One more turn moves the landmark one tile to the left.
+      shown.shift[i] += Math.round((this.markX(turns, tile, passTiles) - was) / tile);
+    }
+  }
+
+  private measureClear() {
+    const box = this.keepClear?.();
+    if (!box) {
+      this.clear = null;
+      return;
+    }
+    const at = this.canvas.getBoundingClientRect();
+    this.clear = { left: box.left - at.left, right: box.right - at.left, top: box.top - at.top, bottom: box.bottom - at.top };
+  }
+
+  /**
+   * On a landscape screen, where the far landmark should open instead if `x` would put it, or any other
+   * landmark on its layer (`others`: px from it), behind the title: the middle of a space beside the title
+   * that keeps them all clear, the wider space first. Null if they're clear already, or there's no room.
+   */
+  private besideTitle(x: number, others: number[]): number | null {
+    const { clear, width, height } = this;
+    if (!clear || width <= height) return null;
+    const margin = width * 0.04;
+    const behind = (at: number) => at > clear.left - margin && at < clear.right + margin;
+    const allClear = (at: number) => !behind(at) && others.every((d) => !behind(at + d));
+    if (allClear(x)) return null;
+    const leftGap = clear.left;
+    const rightGap = width - clear.right;
+    const sides = [
+      { gap: leftGap, at: leftGap / 2 },
+      { gap: rightGap, at: clear.right + rightGap / 2 },
+    ]
+      .filter((side) => side.gap >= width * 0.18)
+      .sort((a, b) => b.gap - a.gap);
+    if (!sides.length) return null;
+    return (sides.find((side) => allClear(side.at)) ?? sides[0]).at;
   }
 
   /** Round to a whole canvas pixel so pixel art doesn't shimmer. */
@@ -207,18 +320,66 @@ export class Backdrop {
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, width, height);
     // Until the art loads, the .scene gradient shows through.
-    this.scenes.forEach(({ pair, fade }, i) => this.drawPair(pair, i === 0 ? 1 : smooth(fade)));
+    this.scenes.forEach(({ pair, fade, shift }, i) => this.drawPair(pair, shift, i === 0 ? 1 : smooth(fade)));
     ctx.globalAlpha = 1;
   }
 
   /** Day, then night over it as far as the theme fade has got. */
-  private drawPair(pair: Pair, alpha: number) {
+  private drawPair(pair: Pair, shift: number[], alpha: number) {
     const night = smooth(this.night);
-    if (night < 1) this.drawStack(pair, 'day', alpha);
-    if (night > 0) this.drawStack(pair, 'night', alpha * night);
+    if (night < 1) this.drawStack(pair, shift, 'day', alpha);
+    if (night > 0) this.drawStack(pair, shift, 'night', alpha * night);
   }
 
-  private drawStack(pair: Pair, time: DayTime, alpha: number) {
+  /**
+   * Whole tiles between one showing of a landmark and the next. Wider than a tile, the screen gets enough to
+   * clear it plus one, so there is only ever one of each in view. Narrower, a landmark comes round with every
+   * tile: the screen is too narrow to show two, and it would otherwise be away most of the time.
+   */
+  private passTiles(tile: number) {
+    const span = this.width + BLEED * 2;
+    return span > tile ? Math.ceil(span / tile) + 1 : 1;
+  }
+
+  /** Left edge of a landmark image whose layer has drifted `turns` tiles. */
+  private markX(turns: number, tile: number, passTiles: number) {
+    return -BLEED + tile * (passTiles - 1) - mod(turns + passTiles - 1, passTiles) * tile;
+  }
+
+  /**
+   * A head start for each layer of scene `set`, in tiles. On a screen narrower than a tile (a phone, a tall
+   * window) a landmark can sit off the right edge, minutes of drift away, or never arrive with reduced motion.
+   * A layer whose landmark would open out of view starts drifted far enough to show it instead; the layer
+   * moves with its landmark, so the landmark stays on its patch of ground. On a landscape screen the far
+   * landmark (Fuji, the towers) also never opens hidden behind the title: it starts beside it. With `current`
+   * (the head starts the scene already has), a layer whose landmark is fine where it is keeps its own.
+   */
+  private shiftsFor(set: number, current?: number[]): number[] {
+    const shifts = current ? [...current] : SECONDS.map(() => 0);
+    const { width, height } = this;
+    if (!width) return shifts;
+    const tile = (height * 16) / 9;
+    const passTiles = this.passTiles(tile);
+    for (const [layer, focus] of Object.entries(LANDMARK_FOCUS[set] ?? {})) {
+      const i = Number(layer) - 1;
+      const at = (focus / 576) * tile;
+      const drifted = this.time / SECONDS[i];
+      const turns = drifted + (current?.[i] ?? 0);
+      let now = this.markX(turns, tile, passTiles) + at;
+      if (now < 0) now += tile * passTiles;
+      // Deeper layers further right, so two landmarks don't open stacked on each other.
+      let target = now > width * 0.12 && now < width * 0.88 ? null : width * (0.85 - 0.1 * i);
+      if (i === 1) {
+        const others = (LANDMARK_SPOTS[set]?.[Number(layer)] ?? []).slice(1).map((spot) => ((spot - focus) / 576) * tile);
+        target = this.besideTitle(target ?? now, others) ?? target;
+      }
+      if (target === null) continue;
+      shifts[i] = (-BLEED - (target - at)) / tile - drifted;
+    }
+    return shifts;
+  }
+
+  private drawStack(pair: Pair, shift: number[], time: DayTime, alpha: number) {
     const { ctx, width, height } = this;
     const scene = pair[time];
     const tile = (height * 16) / 9;
@@ -229,17 +390,39 @@ export class Backdrop {
     // The sky, stretched across.
     ctx.drawImage(scene.layers[0], left, 0, span, height);
 
-    // The sun, once, at the same fraction of the screen as of its tile.
-    const sunX = left + (span - tile) * (SUN_X[pair.set] ?? 0.5) + this.lean * SUN_DEPTH;
-    ctx.drawImage(scene.sun, this.snap(sunX), 0, tile, height);
+    // The sun, once, at the same fraction of the screen as of its tile. On a portrait screen that would put it
+    // behind the title, so there it moves up into the corner instead.
+    if (width < height) {
+      const centre = sunCentre(scene.sun);
+      const scale = height / scene.sun.naturalHeight;
+      const x = width * PORTRAIT_SUN.x - centre.x * scale + this.lean * SUN_DEPTH;
+      const y = height * PORTRAIT_SUN.y - centre.y * scale;
+      ctx.drawImage(scene.sun, this.snap(x), this.snap(y), tile, height);
+    } else {
+      let sunX = left + (span - tile) * (SUN_X[pair.set] ?? 0.5);
+      // If that would put it behind (or touching) the title, slide it out to the nearer side.
+      const clear = this.clear;
+      if (clear) {
+        const disc = sunCentre(scene.sun);
+        const scale = height / scene.sun.naturalHeight;
+        const cx = sunX + disc.x * scale, cy = disc.y * scale, r = disc.r * scale;
+        const margin = width * 0.03;
+        if (cx + r > clear.left - margin && cx - r < clear.right + margin && cy + r > clear.top - margin && cy - r < clear.bottom + margin) {
+          const toRight = cx >= (clear.left + clear.right) / 2;
+          const moved = toRight ? clear.right + margin + r : clear.left - margin - r;
+          if (moved - r >= 0 && moved + r <= width) sunX += moved - cx;
+        }
+      }
+      ctx.drawImage(scene.sun, this.snap(sunX + this.lean * SUN_DEPTH), 0, tile, height);
+    }
 
-    // Enough whole tiles per landmark pass to clear the screen, plus one.
-    const passTiles = Math.ceil(span / tile) + 1;
+    const passTiles = this.passTiles(tile);
 
     for (let i = 1; i < scene.layers.length; i++) {
       const seconds = SECONDS[i];
       const lean = this.lean * DEPTH[i];
-      const drift = ((this.time / seconds) % 1) * tile;
+      const turns = this.time / seconds + shift[i];
+      const drift = mod(turns, 1) * tile;
       for (let x = left - drift + lean; x < width; x += tile) {
         const x0 = this.snap(x);
         ctx.drawImage(scene.layers[i], x0, 0, this.snap(x + tile) - x0, height);
@@ -247,10 +430,8 @@ export class Backdrop {
 
       const mark = scene.marks[i];
       if (mark) {
-        const pass = seconds * passTiles;
-        const phase = ((this.time + (passTiles - 1) * seconds) / pass) % 1;
-        const x = left + tile * (passTiles - 1) - phase * tile * passTiles + lean;
-        if (x < width && x + tile > 0) {
+        for (let x = this.markX(turns, tile, passTiles) + lean; x < width; x += tile * passTiles) {
+          if (x + tile <= 0) continue;
           const x0 = this.snap(x);
           ctx.drawImage(mark, x0, 0, this.snap(x + tile) - x0, height);
         }
