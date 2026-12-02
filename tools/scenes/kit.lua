@@ -1,8 +1,8 @@
 -- Shared drawing kit for the jump game's scene scripts (tokyo.lua, journey.lua).
 --
 -- Each scene set is five 576x324 layers for day and for night: layer 1 is the sky, layers 2-5 are
--- transparent and tile horizontally. sun.png holds the sun (or the moon at night) and is drawn once, never
--- tiled. N-landmark.png holds the landmarks of layer N: drawn on top of that layer and moving with it, but
+-- transparent and tile horizontally. sun.webp holds the sun (or the moon at night) and is drawn once, never
+-- tiled. N-landmark.webp holds the landmarks of layer N: drawn on top of that layer and moving with it, but
 -- only once across the screen at a time.
 --
 -- Everything is drawn from code with a seeded random generator, so a rerun reproduces the same art and a
@@ -253,7 +253,7 @@ local function house(img, x, base, w, h, wall, roof, win)
 end
 
 -- ---------- Palettes ----------
--- The sun and moon get an image of their own (sun.png), drawn once between the sky and layer 2: the sky is
+-- The sun and moon get an image of their own (sun.webp), drawn once between the sky and layer 2: the sky is
 -- stretched to fit and layer 2 tiles, so either would warp the sun or repeat it on a wide screen.
 -- Palettes are sky top and bottom, then silhouette colours from the farthest layer (2) to the nearest (5).
 
@@ -283,14 +283,14 @@ local function write(scenes)
     for _, time in ipairs({ 'day', 'night' }) do
       local layers = build(time)
       for i, img in ipairs(layers) do
-        img:saveAs(OUT .. '/' .. set .. '/' .. time .. '/' .. i .. '.png')
+        img:saveAs(OUT .. '/' .. set .. '/' .. time .. '/' .. i .. '.webp')
         written = written + 1
       end
-      layers.sun:saveAs(OUT .. '/' .. set .. '/' .. time .. '/sun.png')
+      layers.sun:saveAs(OUT .. '/' .. set .. '/' .. time .. '/sun.webp')
       written = written + 1
       for n, mark in pairs(layers.marks or {}) do
         if layers.behind and layers.behind[n] then tuckBehind(mark, layers[n]) end
-        mark:saveAs(OUT .. '/' .. set .. '/' .. time .. '/' .. n .. '-landmark.png')
+        mark:saveAs(OUT .. '/' .. set .. '/' .. time .. '/' .. n .. '-landmark.webp')
         written = written + 1
       end
     end

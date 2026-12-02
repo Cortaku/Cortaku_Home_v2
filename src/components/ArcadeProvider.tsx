@@ -19,6 +19,7 @@ type Arcade = {
   scoreState: ScoreState;
   scene: number;
   nextScene: () => void;
+  prevScene: () => void;
   party: () => void;
   /** Where the theme lantern was when its cord snapped, in viewport px; null while it still hangs. */
   fallenLantern: Point | null;
@@ -84,7 +85,9 @@ export default function ArcadeProvider({ children }: { children: React.ReactNode
     loadScores();
   }, [setOpen, loadScores]);
 
+  // Both wrap: after the last scene comes the first, and before the first, the last.
   const nextScene = useCallback(() => setScene((s) => (s % SCENE_COUNT) + 1), []);
+  const prevScene = useCallback(() => setScene((s) => ((s + SCENE_COUNT - 2) % SCENE_COUNT) + 1), []);
 
   const party = useCallback(() => {
     setConfetti(
@@ -129,8 +132,8 @@ export default function ArcadeProvider({ children }: { children: React.ReactNode
   }, [isOpen, openGame, party]);
 
   const value = useMemo(
-    () => ({ isOpen, openGame, scores, scoreState, scene, nextScene, party, fallenLantern, dropLantern }),
-    [isOpen, openGame, scores, scoreState, scene, nextScene, party, fallenLantern],
+    () => ({ isOpen, openGame, scores, scoreState, scene, nextScene, prevScene, party, fallenLantern, dropLantern }),
+    [isOpen, openGame, scores, scoreState, scene, nextScene, prevScene, party, fallenLantern],
   );
 
   return (

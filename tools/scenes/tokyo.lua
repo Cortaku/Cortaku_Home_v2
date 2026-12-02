@@ -525,17 +525,50 @@ local function sceneOsaka(time)
   rect(out[4], 0, 244, W, 8, night and hex('#1c2250') or mix(p[5], p[4], 0.35))
   for _ = 1, 40 do rect(out[4], ri(0, W - 1), 245 + ri(0, 5), ri(3, 8), 1, night and hex('#4a4f8a') or mix(p[4], '#ffffff', 0.35)) end
 
-  -- The canal walk: posts, strings of lanterns and the railing.
+  -- The canal walk sits up on a stone embankment above the road, so the road runs clear along its foot. To
+  -- keep the city in view over it, the far layers move up too: each layer moves up `d` rows and its bottom row
+  -- carries on down to the foot of the tile.
+  local street = 232
+  local function raise(img, d)
+    local src = img:clone()
+    for y = 0, H - 1 do
+      local sy = math.min(H - 1, y + d)
+      for xx = 0, W - 1 do img:drawPixel(xx, y, src:getPixel(xx, sy)) end
+    end
+  end
+  raise(out[2], 22); raise(out.marks[2], 22); raise(out[3], 30); raise(out.marks[3], 30); raise(out[4], 24)
+
+  -- The canal walk: the embankment, and on top of it posts, strings of lanterns and the railing.
   srand(1105)
   out[5] = layer()
   ground(out[5], 272, hex(p[6]))
-  rect(out[5], 0, 258, W, 2, hex(p[6]))
-  for x = 2, W - 1, 8 do rect(out[5], x, 258, 2, 14, hex(p[6])) end
+  local stone = night and mix(p[5], p[6], 0.5) or mix(p[5], p[6], 0.3)
+  local joint = night and mix(p[5], p[6], 0.75) or mix(p[5], p[6], 0.6)
+  local coping = night and mix(p[5], '#8a8ac0', 0.25) or mix(p[5], '#ffffff', 0.3)
+  -- Fitted stone blocks in courses, the joints staggered course to course.
+  rect(out[5], 0, street, W, 272 - street, stone)
+  for y = street + 2, 251, 5 do
+    rect(out[5], 0, y, W, 1, joint)
+    local off = ((y - street) // 5) % 2 == 0 and 0 or 9
+    for jx = off, W - 1, 18 do rect(out[5], jx, y + 1, 1, 4, joint) end
+  end
+  rect(out[5], 0, street, W, 2, coping)
+  -- Stone steps up from the road to the walk, the kind that go down to the canal.
+  local sx, steps = 226, 10
+  for k = 0, steps - 1 do
+    local y = 251 - (k + 1) * 2
+    rect(out[5], sx + k * 3, y, 3 + (steps - 1 - k) * 3 + 6, 2, coping)
+    rect(out[5], sx + k * 3, y + 1, 3, 1, joint)
+  end
+  line(out[5], sx, 243, sx + steps * 3, street - 4, hex(p[6]))
+  for k = 0, steps, 3 do rect(out[5], sx + k * 3, 251 - k * 2 - 7, 1, 6, hex(p[6])) end
+  rect(out[5], 0, street - 7, W, 2, hex(p[6]))
+  for x = 2, W - 1, 8 do rect(out[5], x, street - 7, 2, 7, hex(p[6])) end
   local paper = night and hex('#ff6a4a') or hex('#e8553f')
   for x = 0, W - 1, 96 do
-    rect(out[5], x, 222, 3, 50, hex(p[6]))
-    rect(out[5], x - 3, 222, 9, 2, hex(p[6]))
-    lanterns(out[5], x + 2, x + 96, 225, 10, hex(p[6]), paper, night and hex('#ffb070', 70) or nil)
+    rect(out[5], x, street - 42, 3, 42, hex(p[6]))
+    rect(out[5], x - 3, street - 42, 9, 2, hex(p[6]))
+    lanterns(out[5], x + 2, x + 96, street - 39, 10, hex(p[6]), paper, night and hex('#ffb070', 70) or nil)
   end
   -- The crab restaurant, set between two lantern posts.
   out.marks[5] = layer()
@@ -550,6 +583,12 @@ local function sceneOsaka(time)
   dotonbori(out.marks[5], mix(p[6], p[5], 0.25), blockInks, blockGlow,
     night and hex('#ffb86b') or mix(p[6], '#ffffff', 0.2),
     night and hex('#f4ead0') or hex('#f6efd8'), night and hex('#8a7a56') or hex('#9a8a62'), hex('#ffffff'))
+  -- The block is drawn for the road to hide its foot at row 252; stand it on the walk instead, and clear what
+  -- hangs below so the embankment shows.
+  raise(out.marks[5], 252 - street)
+  for y = street, H - 1 do
+    for xx = 0, W - 1 do out.marks[5]:drawPixel(xx, y, pc.rgba(0, 0, 0, 0)) end
+  end
   return out
 end
 

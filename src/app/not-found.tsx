@@ -22,19 +22,19 @@ export default function NotFound() {
                   key="sun"
                   className="scene-layer scene-sun"
                   style={{
-                    backgroundImage: `url(/game-assets/Backgrounds/${SCENE}/${time}/sun.png)`,
+                    backgroundImage: `url(/game-assets/Backgrounds/${SCENE}/${time}/sun.webp)`,
                     backgroundPositionX: `${SUN_X[SCENE] * 100}%`,
                   }}
                 />
               ),
-              <div key={n} className="scene-layer" style={{ backgroundImage: `url(/game-assets/Backgrounds/${SCENE}/${time}/${n}.png)` }} />,
+              <div key={n} className="scene-layer" style={{ backgroundImage: `url(/game-assets/Backgrounds/${SCENE}/${time}/${n}.webp)` }} />,
               // One copy of each landmark, centred, rather than one per tile.
               LANDMARK_LAYERS[SCENE].includes(n) && (
                 <div
                   key={`mark-${n}`}
                   className={`scene-layer scene-mark-${n}`}
                   style={{
-                    backgroundImage: `url(/game-assets/Backgrounds/${SCENE}/${time}/${n}-landmark.png)`,
+                    backgroundImage: `url(/game-assets/Backgrounds/${SCENE}/${time}/${n}-landmark.webp)`,
                     backgroundRepeat: 'no-repeat',
                     backgroundPositionX: '50%',
                   }}

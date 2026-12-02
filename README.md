@@ -129,7 +129,7 @@ The rules are a single class, `Sim`, with no browser APIs. Given the same seed a
 
 ### 4.3 Scenes
 
-Eighteen scene sets, each with a day and a night version, shared by the game and the homepage hero. The first four are Japan; the rest are places lived in and travelled to, in order:
+Twenty scene sets, each with a day and a night version, shared by the game and the homepage hero. The first four are Japan; the rest are places lived in and travelled to, in order:
 
 1. Mount Fuji, with a pagoda, torii gate and cherry trees
 2. A neon city, with Tokyo Tower and the Skytree
@@ -138,27 +138,29 @@ Eighteen scene sets, each with a day and a night version, shared by the game and
 5. Maryland: the Chesapeake Bay, a screw-pile lighthouse and a skipjack
 6. Southwest Florida: thunderheads over the Gulf, a fishing pier and palms, with the flamingos and a banyan of Bonita Springs' Everglades Wonder Gardens
 7. Los Angeles: the Hollywood sign, downtown and palm-lined boulevards
-8. Yosemite: Half Dome, El Capitan and Bridalveil Fall over the pines
-9. New York City: the Empire State and Chrysler buildings, One World Trade Center, and the Brooklyn Bridge and the Statue of Liberty in the harbour
-10. The Great Smoky Mountains: misty ridges, a cabin, autumn woods and fireflies at night
-11. Seattle: Mount Rainier and the Space Needle
-12. Washington DC: the Monument, the Capitol and cherry trees
-13. The Grand Canyon: the canyon wall, and the Colorado running off down the canyon between its spurs
-14. Chicago: the Willis and Hancock towers and the L
-15. Portland, Maine: Portland Head Light
-16. Paris: the Eiffel Tower, Haussmann rooftops and the quays
-17. London: the Eye, the Palace of Westminster and a bus on the bridge
-18. San Francisco: the Golden Gate Bridge, fog over the Marin Headlands, and a street of row houses, corner shops and trees with the Painted Ladies and a cable car
+8. San Francisco: the Golden Gate Bridge, fog over the Marin Headlands, and a street of row houses, corner shops and trees with the Painted Ladies and a cable car
+9. Joshua Tree: Joshua trees, granite boulder piles and Skull Rock, with the Milky Way at night
+10. Napa Valley: vineyards on the valley floor and up golden hills, a Mission-style winery among cypresses, and hot-air balloons over the Mayacamas by day (lit farmhouses on the slopes by night)
+11. Yosemite: Half Dome, El Capitan and Bridalveil Fall over the pines
+12. New York City: the Empire State and Chrysler buildings, One World Trade Center, and the Brooklyn Bridge and the Statue of Liberty in the harbour
+13. The Great Smoky Mountains: misty ridges, a cabin, autumn woods and fireflies at night
+14. Seattle: Mount Rainier and the Space Needle
+15. Washington DC: the Monument, the Capitol and cherry trees
+16. The Grand Canyon: the canyon wall, the Colorado running off down the canyon between its spurs, and a mule up on the top rim looking down into it
+17. Chicago: the Willis and Hancock towers and the L
+18. Portland, Maine: Portland Head Light
+19. Paris: the Eiffel Tower, Haussmann rooftops and the quays
+20. London: the Eye, the Palace of Westminster and a bus on the bridge
 
-The homepage opens on scene 1 and its button steps through the sets in order. A run visits them in an order shuffled by its seed (`sceneOrder` in `src/game/scenes.ts`), one per zone, flipping between day and night: an endless run sets off from the scene the game opened with, and the daily run from scene 1, so each day's trip is the same for everyone and different from the day before. The names, sun positions and landmark layers are listed in `SCENES` in `src/lib/site.ts`. Decoded layers are kept for the last few scenes only (`MAX_IMAGES` in `src/game/assets.ts`).
+The homepage opens on scene 1, and its left and right arrows step back and forth through the sets in order, wrapping at either end. A run visits them in an order shuffled by its seed (`sceneOrder` in `src/game/scenes.ts`), one per zone, flipping between day and night: an endless run sets off from the scene the game opened with, and the daily run from scene 1, so each day's trip is the same for everyone and different from the day before. The names, sun positions and landmark layers are listed in `SCENES` in `src/lib/site.ts`. Decoded layers are kept for the last few scenes only (`MAX_IMAGES` in `src/game/assets.ts`).
 
 **Homepage drawing.** The hero's moving scene is one canvas, drawn by `src/game/backdrop.ts`: the layers drift and lean with the pointer, and day and night cross-fade inside it. It used to be stacked CSS layers, but phones couldn't keep that many screen-sized layers drawn, and blocks of the scene went missing on theme switches and scrolling. The 404 page's still scene is plain CSS layers.
 
-**Format.** `public/game-assets/Backgrounds/<set>/<day|night>/1.png` to `5.png`, each 576 × 324. Layer 1 is an opaque sky; layers 2 to 5 are transparent and tile horizontally. `sun.png`, the same size, holds just the sun (the moon at night). It is drawn once and never tiled, between the sky and layer 2, so a wide screen shows one sun; the homepage places it at the same fraction of the screen width as it sits in the tile (`sunX` in `SCENES` in `src/lib/site.ts`, which must match the script). On a portrait screen that would put it behind the title, so there it sits in the top-left corner instead (`PORTRAIT_SUN` in `backdrop.ts`).
+**Format.** `public/game-assets/Backgrounds/<set>/<day|night>/1.webp` to `5.webp`, each 576 × 324, saved as lossless WebP (about a quarter the size of the same PNG, pixel for pixel). Layer 1 is an opaque sky; layers 2 to 5 are transparent and tile horizontally. `sun.webp`, the same size, holds just the sun (the moon at night). It is drawn once and never tiled, between the sky and layer 2, so a wide screen shows one sun; the homepage places it at the same fraction of the screen width as it sits in the tile (`sunX` in `SCENES` in `src/lib/site.ts`, which must match the script). On a portrait screen that would put it behind the title, so there it sits in the top-left corner instead (`PORTRAIT_SUN` in `backdrop.ts`).
 
-**Landmarks.** Fuji, the towers, the castle, the bridges, the pagodas, the gates and the tea house live in `N-landmark.png`, drawn over layer N. On the homepage each crosses the screen once at its layer's speed, then comes back from off the right edge, so a wide screen shows one of each at a time; a pass is always a whole number of tiles, so a landmark comes back to the same patch of hill. A screen narrower than a tile (a phone, a tall window) can't show two, so there a landmark comes round with every tile, and a layer whose landmark would open off screen starts drifted far enough to show it (`shiftsFor` in `backdrop.ts`, using the tile x given for each landmark layer in `SCENES`). Landmarks the script marks `behind` (Fuji, the tea house and its gate) have whatever of the layer covers them cut out. The 404 page shows them once, centred. In the game the view is one tile wide, so a landmark in every tile would often show twice, one leaving as the next arrives; each is drawn in every second tile, starting with the one in view when its scene comes in (`placeMarks` in `src/game/engine.ts`). The game also names each place as a run reaches it, in small type down in the road for a few seconds (`.game-place`). Which layers have one, and where in the tile it is, is listed under `landmarks` in `SCENES` in `src/lib/site.ts`, which must match the script.
+**Landmarks.** Fuji, the towers, the castle, the bridges, the pagodas, the gates and the tea house live in `N-landmark.webp`, drawn over layer N. On the homepage each crosses the screen once at its layer's speed, then comes back from off the right edge, so a wide screen shows one of each at a time; a pass is always a whole number of tiles, so a landmark comes back to the same patch of hill. A screen narrower than a tile (a phone, a tall window) can't show two, so there a landmark comes round with every tile, and a layer whose landmark would open off screen starts drifted far enough to show it (`shiftsFor` in `backdrop.ts`, using the tile x given for each landmark layer in `SCENES`). Landmarks the script marks `behind` (Fuji, the tea house and its gate) have whatever of the layer covers them cut out. The 404 page shows them once, centred. In the game the view is one tile wide, so a landmark in every tile would often show twice, one leaving as the next arrives; each is drawn in every second tile, starting with the one in view when its scene comes in (`placeMarks` in `src/game/engine.ts`). The game also names each place as a run reaches it, in small type down in the road for a few seconds (`.game-place`). Which layers have one, and where in the tile it is, is listed under `landmarks` in `SCENES` in `src/lib/site.ts`, which must match the script.
 
-**Source.** Scenes 1 to 4 are drawn by `tools/scenes/tokyo.lua` and 5 to 18 by `tools/scenes/journey.lua`, scripts run inside Aseprite; both load the shared shapes and the output step from `tools/scenes/kit.lua`. They build each layer from shape functions and a seeded random generator, and draw day and night from the same layout with different palettes. To regenerate, set the global `SCENE_OUT_DIR` to the `Backgrounds` folder and run a script. To add a scene, add a scene function to a script (the rules that keep a scene drawing cleanly are at the top of `journey.lua`), create its `<set>/day` and `<set>/night` folders, and add it to `SCENES` in `src/lib/site.ts`.
+**Source.** Scenes 1 to 4 are drawn by `tools/scenes/tokyo.lua` and 5 to 20 by `tools/scenes/journey.lua`, scripts run inside Aseprite; both load the shared shapes and the output step from `tools/scenes/kit.lua`. They build each layer from shape functions and a seeded random generator, and draw day and night from the same layout with different palettes. To regenerate, set the global `SCENE_OUT_DIR` to the `Backgrounds` folder and run a script. To add a scene, add a scene function to a script (the rules that keep a scene drawing cleanly are at the top of `journey.lua`), create its `<set>/day` and `<set>/night` folders, and add it to `SCENES` in `src/lib/site.ts`.
 
 ### 4.4 Obstacle art
 
@@ -287,11 +289,12 @@ RUN_SECRET=<the same value as the database's score_key>
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Next.js development server |
-| `npm run build` | Static export to `./out` |
+| `npm run build` | Checks the scene art (`check:art`), then the static export to `./out` |
 | `npm run preview` | Build, then serve through the Worker locally (`wrangler dev`) |
 | `npm run deploy` | Build, then `wrangler deploy` |
 | `npm run lint` | ESLint |
 | `npm test` | Vitest |
+| `npm run check:art` | Checks the generated scene art (`tools/scenes/art.test.ts`): every layer present and tile-sized, day skies opaque, solid ground under the road, and suns and landmarks where `SCENES` in `src/lib/site.ts` says. Runs before every build, so a bad regeneration stops a deploy |
 
 ### Hosting
 

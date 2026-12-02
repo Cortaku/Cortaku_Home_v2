@@ -16,9 +16,17 @@ export type Profile = {
   name: string;
   /** Secret skins found on the site. */
   secrets: string[];
-  /** Scene sets shown on the homepage so far, toward the Voyager skin. */
-  seen: number[];
+  /** Names of the scenes shown on the homepage so far, toward the Voyager skin. Names, not set numbers, so
+   *  adding or reordering scenes doesn't change what a player has seen. */
+  seen: string[];
 };
+
+/** The scene order when `seen` held set numbers; those numbers are read back as these names. */
+const NUMBERED_SCENES = [
+  'Mount Fuji', 'Tokyo', 'Osaka', 'Kyoto', 'Maryland', 'Southwest Florida', 'Los Angeles', 'Yosemite',
+  'New York City', 'Great Smoky Mountains', 'Seattle', 'Washington DC', 'Grand Canyon', 'Chicago',
+  'Portland, Maine', 'Paris', 'London', 'San Francisco',
+];
 
 const DEFAULTS: Profile = {
   best: 0, bestEver: 0, dailyDate: '', dailyBest: 0, skin: 'classic', muted: false, name: '', secrets: [], seen: [],
@@ -50,6 +58,9 @@ function read(): Profile {
     // Storage blocked or corrupt: use defaults.
   }
   const profile = { ...DEFAULTS, ...stored };
+  const seen: unknown[] = Array.isArray(profile.seen) ? profile.seen : [];
+  profile.seen = [...new Set(seen.map((s) => (typeof s === 'number' ? NUMBERED_SCENES[s - 1] : s)))]
+    .filter((s): s is string => typeof s === 'string');
   profile.best = Math.max(profile.best, legacyBest);
   profile.bestEver = Math.max(profile.bestEver, profile.best);
   cached = profile;
@@ -84,13 +95,13 @@ export function findSecret(id: string) {
   if (unlockSecret(id)) window.dispatchEvent(new CustomEvent(SECRET_FOUND, { detail: id }));
 }
 
-/** Notes that scene set `set` has been shown; seeing all `count` of them finds the Voyager skin. */
-export function markSceneSeen(set: number, count: number) {
+/** Notes that the scene called `name` has been shown; seeing every one in `all` finds the Voyager skin. */
+export function markSceneSeen(name: string, all: string[]) {
   const { seen } = read();
-  if (seen.includes(set)) return;
-  const next = [...seen, set];
+  if (seen.includes(name)) return;
+  const next = [...seen, name];
   updateProfile({ seen: next });
-  if (Array.from({ length: count }, (_, i) => i + 1).every((s) => next.includes(s))) findSecret('voyager');
+  if (all.every((s) => next.includes(s))) findSecret('voyager');
 }
 
 /** The daily best for `day` (today by default); 0 if the stored one is from another day. */

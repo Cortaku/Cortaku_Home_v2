@@ -4,11 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "npm run check:art",
     "build": "next build",
-    "preview": "next build && wrangler dev",
-    "deploy": "next build && wrangler deploy",
+    "preview": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:art": "vitest run tools/scenes"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.2.1",
@@ -25,6 +27,7 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.2.1",
     "typescript": "^6.0.3",
     "vitest": "^5.1.1",

@@ -42,7 +42,7 @@ export const SOCIALS: SocialLink[] = [
  * Scene sets in public/game-assets/Backgrounds, in the order a run passes through them: Japan first
  * (tools/scenes/tokyo.lua), then the places lived in and travelled to (tools/scenes/journey.lua).
  * For each: its name, where its sun (and moon) sits across the 576 px tile (the homepage puts it at the same
- * fraction of the screen, once), and the layers with a landmark image (`N-landmark.png`: Fuji, the towers, a
+ * fraction of the screen, once), and the layers with a landmark image (`N-landmark.webp`: Fuji, the towers, a
  * bridge, a lighthouse), which pass the screen one at a time instead of tiling. Each landmark layer gives the
  * tile x of the thing to look at, so a screen narrower than a tile can open with it in view, or a list when the
  * layer has more than one (the first is the one brought into view). Sun and landmarks must match the scripts.
@@ -56,18 +56,23 @@ const SCENES: { name: string; sunX: number; landmarks: Record<number, number | n
   { name: 'Maryland', sunX: 150, landmarks: { 4: 392 } },
   { name: 'Southwest Florida', sunX: 440, landmarks: { 4: 263, 5: 500 } },
   { name: 'Los Angeles', sunX: 500, landmarks: { 3: 149 } },
+  // The bridge, Ghirardelli Square, and the Painted Ladies with the cable car.
+  { name: 'San Francisco', sunX: 300, landmarks: { 3: 288, 4: 168, 5: 380 } },
+  { name: 'Joshua Tree', sunX: 132, landmarks: { 4: 300 } },
+  // Two balloons on the far layer (farmhouses by night), and the winery.
+  { name: 'Napa Valley', sunX: 452, landmarks: { 2: [176, 238], 4: 336 } },
   { name: 'Yosemite', sunX: 262, landmarks: { 2: 330, 3: 125 } },
   // On the near layer: the Brooklyn Bridge, then the Statue of Liberty.
   { name: 'New York City', sunX: 92, landmarks: { 2: 214, 3: 300, 4: [200, 488] } },
   { name: 'Great Smoky Mountains', sunX: 424, landmarks: { 4: 317 } },
   { name: 'Seattle', sunX: 470, landmarks: { 2: 176, 3: 410 } },
   { name: 'Washington DC', sunX: 290, landmarks: { 3: 404 } },
-  { name: 'Grand Canyon', sunX: 438, landmarks: { 2: 288 } },
+  // The mule on the rim at the left lip of the opening, and the river.
+  { name: 'Grand Canyon', sunX: 438, landmarks: { 2: [144, 288] } },
   { name: 'Chicago', sunX: 300, landmarks: { 2: 176, 4: 180 } },
   { name: 'Portland, Maine', sunX: 118, landmarks: { 4: 320 } },
   { name: 'Paris', sunX: 446, landmarks: { 2: 236 } },
   { name: 'London', sunX: 300, landmarks: { 2: 132, 3: 330 } },
-  { name: 'San Francisco', sunX: 300, landmarks: { 3: 288, 5: 380 } },
 ];
 const byScene = <T,>(pick: (scene: (typeof SCENES)[number]) => T): Record<number, T> =>
   Object.fromEntries(SCENES.map((scene, i) => [i + 1, pick(scene)]));

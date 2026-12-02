@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { Play, Shuffle, Trophy } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Play, Trophy } from 'lucide-react';
 import { useArcade } from './ArcadeProvider';
 import Petals from './Petals';
 import Mascot from './Mascot';
@@ -11,7 +11,7 @@ import { Backdrop } from '@/game/backdrop';
 import { markSceneSeen } from '@/game/profile';
 
 export default function Hero() {
-  const { isOpen, openGame, scores, scoreState, scene, nextScene, fallenLantern } = useArcade();
+  const { isOpen, openGame, scores, scoreState, scene, nextScene, prevScene, fallenLantern } = useArcade();
   const sceneRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backdropRef = useRef<Backdrop | null>(null);
@@ -38,7 +38,7 @@ export default function Hero() {
         for (const [name, colour] of Object.entries(palette)) el.style.setProperty(`--road-${name}-${time}`, colour);
       }
       // Counted for Voyager only once its art is actually showing, not when a fast click skips past it.
-      markSceneSeen(set, SCENE_COUNT);
+      markSceneSeen(SCENE_NAMES[set], Object.values(SCENE_NAMES));
     }, keepClear);
     backdropRef.current = backdrop;
     return () => {
@@ -94,10 +94,21 @@ export default function Hero() {
         </p>
       </div>
 
-      <button type="button" className="scene-switch" onClick={nextScene} aria-label="Switch to the next background scene">
-        <Shuffle className="size-4" aria-hidden="true" />
-        {SCENE_NAMES[scene]} · {scene}/{SCENE_COUNT}
-      </button>
+      {/* The pill is pinned at its right edge and both arrows sit together there, so a longer or shorter name
+          only grows the pill leftward and the arrows never move under a clicking pointer. */}
+      <div className="scene-switch" role="group" aria-label="Background scene">
+        <span className="scene-name" aria-live="polite">
+          <span className="scene-title">{SCENE_NAMES[scene]}</span> <span className="scene-count">{scene}/{SCENE_COUNT}</span>
+        </span>
+        <span className="scene-steps">
+          <button type="button" className="scene-step" onClick={prevScene} aria-label="Previous background scene">
+            <ChevronLeft className="size-4" aria-hidden="true" />
+          </button>
+          <button type="button" className="scene-step" onClick={nextScene} aria-label="Next background scene">
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </button>
+        </span>
+      </div>
     </section>
   );
 }

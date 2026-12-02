@@ -1,8 +1,8 @@
 -- Generates the travel scene sets for the jump game, in the order they were lived:
---   5 Maryland (Chesapeake Bay)   6 Southwest Florida    7 Los Angeles        8 Yosemite
---   9 New York City              10 Great Smoky Mountains 11 Seattle          12 Washington DC
---  13 Grand Canyon               14 Chicago              15 Portland, Maine  16 Paris        17 London
---  18 San Francisco
+--   5 Maryland (Chesapeake Bay)   6 Southwest Florida    7 Los Angeles        8 San Francisco
+--   9 Joshua Tree                10 Napa Valley          11 Yosemite         12 New York City
+--  13 Great Smoky Mountains      14 Seattle              15 Washington DC    16 Grand Canyon
+--  17 Chicago                    18 Portland, Maine      19 Paris            20 London
 --
 -- Run inside Aseprite (File > Scripts, or `aseprite -b --script`) after setting the global SCENE_OUT_DIR to
 -- public/game-assets/Backgrounds. The layer format and the shared shapes are in kit.lua, next to this file.
@@ -307,7 +307,14 @@ local function sceneBay(time)
   out[3] = layer()
   local shore = hills(out[3], 236, 3, hex(p[4]), 2.2, 3, 7)
   treeLine(out[3], shore, hex(p[4]), 4, 8, 8)
-  for _, x in ipairs({ 84, 290, 470 }) do house(out[3], x, footing(shore, x, x + 20), 20, 9, hex(p[4]), mix(p[4], p[5], 0.5), lit) end
+  -- Waterfront cottages in white clapboard, so their walls stand out from the trees and the roofs sit on them.
+  local siding = night and mix(p[4], '#5a6878', 0.35) or mix(p[4], '#ffffff', 0.6)
+  local glass = night and lit or hex('#4e6068')
+  for _, x in ipairs({ 84, 290, 470 }) do
+    local base = footing(shore, x, x + 20)
+    house(out[3], x, base, 20, 9, siding, mix(p[4], p[5], 0.5), glass)
+    rect(out[3], x, base - 1, 20, 1, mix(p[4], p[6], 0.3))
+  end
 
   srand(1304)
   out[4] = layer()
@@ -529,7 +536,7 @@ local function sceneAngeles(time)
   return out
 end
 
--- ---------- Scene 8: Yosemite ----------
+-- ---------- Scene 11: Yosemite ----------
 
 -- Half Dome as it stands over the valley: the sheer north-west face on the left, in shadow, and the rounded
 -- back falling away to a shoulder on the right. `s` scales its width.
@@ -678,7 +685,7 @@ local function sceneYosemite(time)
   return out
 end
 
--- ---------- Scene 9: New York City ----------
+-- ---------- Scene 12: New York City ----------
 
 local function empireState(img, cx, base, h, c, lit)
   local top = base - h
@@ -938,7 +945,7 @@ local function sceneNewYork(time)
   return out
 end
 
--- ---------- Scene 10: the Great Smoky Mountains ----------
+-- ---------- Scene 13: the Great Smoky Mountains ----------
 
 local function cabin(img, x, base, wall, roof, stone, lit, smoke)
   rect(img, x, base - 13, 34, 13, wall)
@@ -1021,7 +1028,7 @@ local function sceneSmokies(time)
   return out
 end
 
--- ---------- Scene 11: Seattle ----------
+-- ---------- Scene 14: Seattle ----------
 
 -- Mount Rainier as Seattle sees it: a broad, lopsided massif, not a cone. The summit dome is in the middle,
 -- Liberty Cap is the second hump to its right, and Little Tahoma is the sharp tooth on the left shoulder.
@@ -1132,7 +1139,7 @@ local function sceneSeattle(time)
   return out
 end
 
--- ---------- Scene 12: Washington DC ----------
+-- ---------- Scene 15: Washington DC ----------
 
 -- The Monument: a plain shaft, a tenth as wide as it is tall, under a small pyramid; its right face in shade.
 local function obelisk(img, cx, base, h, c, shade)
@@ -1226,7 +1233,7 @@ local function sceneCapital(time)
   return out
 end
 
--- ---------- Scene 13: the Grand Canyon ----------
+-- ---------- Scene 16: the Grand Canyon ----------
 
 -- How far out from the rim a canyon wall has come, for u from 0 at the rim to 1 at its foot: a rim cliff, a
 -- slope, a second cliff, a longer slope, and the toe running out to the river.
@@ -1310,6 +1317,29 @@ local function juniper(img, x, base, c)
   disc(img, x - 5, base - 15, 5, c); disc(img, x + 3, base - 18, 6, c); disc(img, x + 10, base - 15, 4, c)
 end
 
+-- A mule, the canyon's trail animal, in profile facing right: long ears, the neck let down and the head low,
+-- looking over the edge. Small, as it's far off on the canyon's top rim. `base` is the row under its hooves;
+-- `left` turns it round to face left.
+local MULE = {
+  '..........#.#',
+  '..........#.#',
+  '.######..###.',
+  '#########.###',
+  '#.###########',
+  '#.######...##',
+  '..##...##....',
+  '..#.#..#.#...',
+  '..#.#..#.#...',
+}
+local function mule(img, x, base, c, left)
+  local top = base - #MULE
+  for r, s in ipairs(MULE) do
+    for k = 1, #s do
+      if s:sub(k, k) == '#' then px(img, left and x + #s - k or x + k - 1, top + r - 1, c) end
+    end
+  end
+end
+
 local function sceneCanyon(time)
   local night = time == 'night'
   local p = palette(time,
@@ -1334,6 +1364,10 @@ local function sceneCanyon(time)
   out.marks = { [2] = layer() }
   downRiver(out.marks[2], 288, 108, p[4], blend(p[3], p[2], 0.45), p[6], blend(p[5], p[4], 0.3),
     night and '#5b7fb5' or '#5fbcab', night and '#a9c0e6' or '#d8f4ea')
+  -- A mule up on the top rim against the sky, at the left lip of the opening (which starts at x 153),
+  -- looking down into the canyon. It's in the landmark image so it stays at the lip.
+  -- By night a silhouette darker than the sky.
+  mule(out.marks[2], 138, 108, night and hex('#06050d') or mix(p[5], p[6], 0.5))
 
   -- Ledges between us and the wall, low enough to leave the river in view.
   srand(2103)
@@ -1361,7 +1395,7 @@ local function sceneCanyon(time)
   return out
 end
 
--- ---------- Scene 14: Chicago ----------
+-- ---------- Scene 17: Chicago ----------
 
 -- Willis Tower, seen from the south: nine square tubes in a three-by-three bundle that stop at different
 -- heights (two at the 50th floor, two at the 66th, three at the 90th, two at the 108th). From here the outline
@@ -1507,7 +1541,7 @@ local function sceneChicago(time)
   return out
 end
 
--- ---------- Scene 15: Portland, Maine ----------
+-- ---------- Scene 18: Portland, Maine ----------
 
 -- Portland Head Light: the white tower, the keeper's house, and at night the beam.
 local function headLight(img, cx, base, white, shade, roof, iron, lit, beam)
@@ -1624,7 +1658,7 @@ local function sceneMaine(time)
   return out
 end
 
--- ---------- Scene 16: Paris ----------
+-- ---------- Scene 19: Paris ----------
 
 local function eiffel(img, cx, base, h, c, deck)
   local top = base - h
@@ -1744,7 +1778,7 @@ local function sceneParis(time)
   return out
 end
 
--- ---------- Scene 17: London ----------
+-- ---------- Scene 20: London ----------
 
 local function londonEye(img, cx, cy, r, base, c, pod)
   for a = 0, 359 do
@@ -1886,7 +1920,7 @@ local function sceneLondon(time)
   return out
 end
 
--- ---------- Scene 18: San Francisco ----------
+-- ---------- Scene 8: San Francisco ----------
 
 -- The Golden Gate Bridge from end to end, in its real proportions: the side spans little more than a quarter of
 -- the main span, the towers low and the deck long (the towers are drawn about twice their true height over the
@@ -2086,19 +2120,92 @@ local function rowHouses(img, base, night, lit, gap, leaf)
   end
 end
 
--- A cable car: a wooden body painted maroon below and cream above, open at the ends, a clerestory roof and
--- the grip running down to the slot in the street.
-local function cableCar(img, x, base, body, cream, roof, win, trim)
-  local w, top = 46, base - 24
-  rect(img, x, top + 4, w, 20, body)
-  rect(img, x + 6, top + 4, w - 12, 9, cream)
-  for wx = x + 8, x + w - 12, 6 do rect(img, wx, top + 6, 4, 6, win) end
-  rect(img, x, top + 13, w, 1, trim)
-  for _, ex in ipairs({ x + 1, x + 4, x + w - 2, x + w - 5 }) do rect(img, ex, top + 4, 1, 9, body) end
-  rect(img, x - 2, top + 1, w + 4, 3, roof)
-  rect(img, x + 6, top - 2, w - 12, 3, roof)
-  for wx = x + 8, x + w - 10, 5 do px(img, wx, top - 1, cream) end
-  rect(img, x + w // 2, base, 1, 4, roof)
+-- A cable car, at its real size beside the houses (about 8 m long and 3 m tall, so a third of a row house's
+-- height): a dark outline round a wooden body painted maroon below and cream above, a closed cabin of windows
+-- in the middle and open benches at each end with riders hanging off the running boards, a clerestory roof,
+-- gold trim, a headlamp, and the grip running down to the slot in the street. `out` is the outline (the
+-- street's darkest colour).
+local function cableCar(img, x, base, body, cream, roof, win, trim, out, lamp, riders, dark)
+  local w, h = 30, 15
+  local top = base - h
+  -- The cabin windows only light when they end above WINDOW_FLOOR.
+  if top + 7 > WINDOW_FLOOR then win = dark end
+  -- The outline, following the car: body, roof and clerestory.
+  rect(img, x - 1, top + 1, w + 2, h, out)
+  rect(img, x - 2, top - 1, w + 4, 4, out)
+  rect(img, x + 5, top - 3, w - 10, 3, out)
+  -- The body: maroon dash panels below, the cream cabin, and the open ends with their benches.
+  rect(img, x, top + 8, w, h - 8, body)
+  rect(img, x + 7, top + 2, w - 14, 6, cream)
+  for wx = x + 8, x + w - 10, 3 do rect(img, wx, top + 3, 2, 4, win) end
+  for _, ex in ipairs({ x + 1, x + 5, x + w - 2, x + w - 6 }) do rect(img, ex, top + 2, 1, 6, body) end
+  rect(img, x + 2, top + 6, 3, 1, cream)
+  rect(img, x + w - 5, top + 6, 3, 1, cream)
+  rect(img, x, top + 8, w, 1, trim)
+  rect(img, x, top + 12, w, 1, trim)
+  -- The roof and the raised clerestory.
+  rect(img, x - 1, top, w + 2, 2, roof)
+  rect(img, x + 6, top - 2, w - 12, 2, roof)
+  for wx = x + 8, x + w - 9, 3 do px(img, wx, top - 2, cream) end
+  -- The number board, the headlamp, and the grip.
+  rect(img, x + w // 2 - 2, top + 9, 5, 2, cream)
+  rect(img, x + w - 1, top + 9, 1, 2, lamp)
+  rect(img, x + w // 2, base - 1, 1, 3, out)
+  -- Riders hanging off the running boards, one at each end.
+  for k, rx in ipairs({ x - 2, x + w }) do
+    rect(img, rx, top + 1, 2, 1, riders.hair)
+    rect(img, rx, top + 2, 2, 2, riders.skin)
+    rect(img, rx, top + 4, 2, 4, riders[k])
+    rect(img, rx, top + 8, 2, 3, out)
+  end
+end
+
+-- Ghirardelli Square: the old chocolate factory's brick buildings, the clock tower at one end with its
+-- pyramid roof, and the big sign along the roof, white by day and lit at night.
+local SIGN = {
+  G = { '111', '100', '101', '101', '111' }, H = { '101', '101', '111', '101', '101' },
+  I = { '111', '010', '010', '010', '111' }, R = { '110', '101', '110', '101', '101' },
+  A = { '010', '101', '111', '101', '101' }, D = { '110', '101', '101', '101', '110' },
+  E = { '111', '100', '110', '100', '111' }, L = { '100', '100', '100', '100', '111' },
+}
+-- `lift` is how far the layer is raised after drawing, so the window floor is tested where the windows end up.
+local function ghirardelli(img, x0, base, brick, shade, roof, win, letters, frame, dark, lift)
+  -- Tall enough that its upper floors and the sign show over the street in front.
+  local w, h = 74, 42
+  local floor = WINDOW_FLOOR + (lift or 0)
+  rect(img, x0, base - h, w, h, brick)
+  rect(img, x0, base - h, w, 2, shade)
+  rect(img, x0 + 34, base - h + 2, 1, h - 2, shade)
+  for k = 0, 8 do
+    local wx = x0 + 4 + k * 8
+    for _, wy in ipairs({ base - 35, base - 25, base - 15 }) do
+      -- Windows ending below WINDOW_FLOOR take `dark`, so none light up near the road.
+      local c = wy + 5 <= floor and win or dark
+      rect(img, wx, wy, 3, 5, c); px(img, wx + 1, wy - 1, c)
+    end
+  end
+  -- The clock tower at the west end.
+  local tx, th = x0 - 10, 60
+  rect(img, tx, base - th, 12, th, brick)
+  rect(img, tx + 9, base - th, 3, th, shade)
+  disc(img, tx + 6, base - th + 8, 3, letters)
+  px(img, tx + 6, base - th + 7, frame); px(img, tx + 7, base - th + 8, frame)
+  for i = 0, 6 do rect(img, tx - 1 + i, base - th - 1 - i, 14 - 2 * i, 1, roof) end
+  -- The sign: GHIRARDELLI on a frame above the roof.
+  local word = 'GHIRARDELLI'
+  local sw = #word * 4 - 1
+  local sx, sy = x0 + (w - sw) // 2, base - h - 10
+  -- A dark board behind the letters, so the white reads against fog and sky.
+  rect(img, sx - 2, sy - 2, sw + 4, 9, frame)
+  for k = 0, sw, 6 do rect(img, sx + k, sy + 7, 1, 3, frame) end
+  for i = 1, #word do
+    local glyph = SIGN[word:sub(i, i)]
+    for r, row in ipairs(glyph) do
+      for c = 1, 3 do
+        if row:sub(c, c) == '1' then px(img, sx + (i - 1) * 4 + c - 1, sy + r - 1, letters) end
+      end
+    end
+  end
 end
 
 local function sceneFrisco(time)
@@ -2159,24 +2266,448 @@ local function sceneFrisco(time)
     building(out[4], x, y - ri(4, 12), w, H, hex(p[5]), night and lit or mix(p[5], '#ffffff', 0.18), night and 0.35 or 0.25)
     x = x + w + ri(0, 2)
   end
+  -- Ghirardelli Square on the waterfront.
+  out.marks[4] = layer()
+  ghirardelli(out.marks[4], 132, footing(hill, 122, 206), night and hex('#4a2a26') or hex('#a24a36'),
+    night and hex('#3a201e') or hex('#7e3628'), night and hex('#2e2a30') or hex('#5a5258'),
+    night and lit or mix(p[5], '#000000', 0.25), night and hex('#fff2c0') or hex('#f6f1e6'), night and hex('#1a1a20') or hex('#3a3436'),
+    night and hex('#24161a') or mix(p[5], '#000000', 0.25), 38)
 
-  -- The street: row houses, shops and trees, and once along it the Painted Ladies and a cable car.
+  -- With the street up on its terrace, raise the headlands, the bridge and the city's hills to stay clear of it:
+  -- each layer moves up `d` rows and its bottom row carries on down to the foot of the tile.
+  local function raise(img, d)
+    local src = img:clone()
+    for y = 0, H - 1 do
+      local sy = math.min(H - 1, y + d)
+      for x = 0, W - 1 do img:drawPixel(x, y, src:getPixel(x, sy)) end
+    end
+  end
+  raise(out[2], 16); raise(out[3], 18); raise(out.marks[3], 18); raise(out[4], 38); raise(out.marks[4], 38)
+
+  -- The street, up on a terrace above the road: a retaining wall with a stairway climbing it, and on top the
+  -- row houses, shops and trees, and once along it the Painted Ladies and a cable car. The road runs clear
+  -- along the foot of the wall.
   srand(2605)
   out[5] = layer()
   ground(out[5], 272, hex(p[6]))
-  rowHouses(out[5], 272, night, lit, hex(p[6]), night and hex('#1d2e26') or hex('#4f7a58'))
-  for lx = 60, W - 1, 144 do lamp(out[5], lx, 272, 50, hex(p[6]), lit) end
+  local street = 232
+  local wall = night and mix(p[5], p[6], 0.55) or mix(p[5], p[6], 0.35)
+  local wallLine = night and mix(p[5], p[6], 0.75) or mix(p[5], p[6], 0.6)
+  local coping = night and mix(p[5], '#8a98b8', 0.2) or mix(p[5], '#ffffff', 0.35)
+  rowHouses(out[5], street, night, lit, hex(p[6]), night and hex('#1d2e26') or hex('#4f7a58'))
+  for lx = 60, W - 1, 144 do lamp(out[5], lx, street, 44, hex(p[6]), lit) end
+  -- Push the street back a little into the city's haze.
+  local haze = rgb(night and '#1d2842' or '#c9d6de')
+  local function hazeOver(img, t)
+    for y = 0, street - 1 do
+      for x = 0, W - 1 do
+        local v = img:getPixel(x, y)
+        local a = pc.rgbaA(v)
+        if a > 0 then
+          local r, g, b = pc.rgbaR(v), pc.rgbaG(v), pc.rgbaB(v)
+          img:drawPixel(x, y, pc.rgba(math.floor(r + (haze[1] - r) * t), math.floor(g + (haze[2] - g) * t), math.floor(b + (haze[3] - b) * t), a))
+        end
+      end
+    end
+  end
+  hazeOver(out[5], night and 0.12 or 0.18)
+  -- The wall: board-formed concrete under a pale coping, with a railing along the sidewalk on top.
+  rect(out[5], 0, street, W, 272 - street, wall)
+  for y = street + 6, 251, 6 do rect(out[5], 0, y, W, 1, wallLine) end
+  for x = 0, W - 1, 48 do rect(out[5], x, street + 2, 1, 250 - street, wallLine) end
+  rect(out[5], 0, street, W, 2, coping)
+  rect(out[5], 0, street - 5, W, 1, hex(p[6]))
+  for x = 0, W - 1, 6 do rect(out[5], x, street - 5, 1, 5, hex(p[6])) end
+  -- One of the city's stairways, climbing the wall from the road to the street, with a handrail.
+  local sx, steps = 236, 10
+  for k = 0, steps - 1 do
+    local y = 251 - (k + 1) * 2
+    rect(out[5], sx + k * 3, y, 3 + (steps - 1 - k) * 3 + 6, 2, coping)
+    rect(out[5], sx + k * 3, y + 1, 3, 1, wallLine)
+  end
+  line(out[5], sx, 243, sx + steps * 3, street - 4, hex(p[6]))
+  for k = 0, steps, 3 do rect(out[5], sx + k * 3, 251 - k * 2 - 7, 1, 6, hex(p[6])) end
   out.marks[5] = layer()
-  paintedLadies(out.marks[5], 300, 6, 272, night, lit, hex(p[6]))
-  cableCar(out.marks[5], 110, 256, night and hex('#5a2226') or hex('#8f2a2a'), night and hex('#8c8470') or hex('#efe3c4'),
-    hex(p[6]), night and lit or hex('#3d4658'), night and hex('#9a8a50') or hex('#d8b24a'))
+  paintedLadies(out.marks[5], 300, 6, street, night, lit, hex(p[6]))
+  cableCar(out.marks[5], 116, street, night and hex('#6a2428') or hex('#a82e2a'), night and hex('#9a917a') or hex('#f4e8c8'),
+    night and hex('#2a2a30') or hex('#4a4448'), night and lit or hex('#3d4658'), night and hex('#b09a50') or hex('#e8c050'),
+    hex(p[6]), night and hex('#fff2c0') or hex('#f6e6a0'),
+    { night and hex('#2a3a58') or hex('#3a68b0'), night and hex('#5a4a2a') or hex('#d89a30'),
+      skin = night and hex('#7a6050') or hex('#e4b48c'), hair = night and hex('#1a1414') or hex('#3a2a20') },
+    hex(night and '#161a26' or '#3d4658'))
+  hazeOver(out.marks[5], night and 0.12 or 0.18)
+  return out
+end
+
+-- ---------- Scene 9: Joshua Tree ----------
+
+-- A Joshua tree: a thick, shaggy trunk that forks into a few fat arms, each bending out, then turning up, and
+-- ending in a big spiky ball of leaves over a skirt of dead ones. Sized from `h` (the tree's height), so the
+-- small far trees are the same shape in fewer pixels. The forks are random, so the layer's seed settles each
+-- tree's shape.
+local function joshuaTree(img, x, base, h, bark, leaf)
+  local s = h / 70
+  -- A limb `r` pixels either side of its line, so the arms read as thick as the trunk they grow from.
+  local function limb(x0, y0, x1, y1, r)
+    local n = math.max(1, math.ceil(math.max(math.abs(x1 - x0), math.abs(y1 - y0))))
+    for i = 0, n do
+      local cx = math.floor(x0 + (x1 - x0) * i / n + 0.5)
+      local cy = math.floor(y0 + (y1 - y0) * i / n + 0.5)
+      rect(img, cx - r, cy - r, 2 * r + 1, 2 * r + 1, bark)
+    end
+  end
+  local R = math.max(3, math.floor(6 * s + 0.5))
+  local function tuft(tx, ty)
+    -- The skirt of dead leaves hanging under the live ones, then the spiky ball, its spikes pointing up and out.
+    for k = -R + 1, R - 1, 2 do rect(img, tx + k, ty, 1, 2 + (k + R) % 3, bark) end
+    disc(img, tx, ty - 1, R - 1, leaf)
+    for k = 0, 15 do
+      local a = math.pi * (-0.2 + 1.4 * k / 15)
+      local L = R + (k % 2 == 0 and 2 or 0)
+      line(img, tx, ty - 1, tx + math.cos(a) * L, ty - 1 - math.sin(a) * L, leaf)
+    end
+  end
+  local trunkTop = base - math.floor(h * (0.36 + 0.1 * rnd()))
+  local tw = math.max(2, math.floor(4 * s + 0.5))
+  local tl = x - tw // 2
+  rect(img, tl, trunkTop, tw, base - trunkTop, bark)
+  rect(img, tl - 1, base - 2, tw + 2, 2, bark)
+  -- The shag: old leaves hanging off the trunk, a pixel out from either side on alternate rows.
+  for y = trunkTop + 1, base - 3, 2 do px(img, ((y // 2) % 2 == 0) and tl - 1 or tl + tw, y, bark) end
+  local r = h >= 40 and 1 or 0
+  local function arm(x0, y0, dir, len, depth)
+    local ex, ey = x0 + dir * len * 0.45, y0 - len * 0.22
+    local tx, ty = ex + dir * len * 0.08, ey - len * 0.42
+    limb(x0, y0, ex, ey, r); limb(ex, ey, tx, ty, r)
+    if depth > 0 and rnd() < 0.55 then
+      arm(tx, ty + len * 0.12, dir, len * 0.55, depth - 1)
+      arm(tx, ty + len * 0.12, -dir, len * 0.45, depth - 1)
+    else
+      tuft(math.floor(tx + 0.5), math.floor(ty + 0.5))
+    end
+  end
+  local len = h - (base - trunkTop)
+  arm(x, trunkTop + 1, -1, len * (0.6 + 0.2 * rnd()), 1)
+  arm(x, trunkTop + 1, 1, len * (0.75 + 0.2 * rnd()), 1)
+  -- Often a short arm straight up the middle.
+  if rnd() < 0.5 then
+    local top = trunkTop - math.floor(len * 0.35)
+    limb(x, trunkTop, x, top, r)
+    tuft(x, top)
+  end
+end
+
+-- One of the park's rounded granite boulders, standing on row `by`, lit from the upper left.
+local function boulder(img, bx, by, rx, ry, c, shade, light)
+  local cy = by - ry
+  for dy = -ry, ry - 1 do
+    for dx = -rx, rx do
+      local u, v = dx / rx, (dy + 0.5) / ry
+      if u * u + v * v <= 1 then
+        local s = u + v
+        px(img, bx + dx, cy + dy, s > 0.55 and shade or (s < -0.95 and light or c))
+      end
+    end
+  end
+end
+
+-- How far a boulder standing on row `by` must drop to rest on whatever is already drawn under it: the
+-- smallest gap, over its columns, between its underside and the first opaque pixel below.
+local function settle(img, bx, by, rx, ry)
+  local drop = H
+  for dx = -rx, rx do
+    local u = dx / rx
+    local under = math.floor(ry * math.sqrt(math.max(0, 1 - u * u)) - 0.5)
+    if under >= 0 then
+      local y, gap = by - ry + under + 1, 0
+      while y + gap < H and pc.rgbaA(img:getPixel((bx + dx) % W, y + gap)) == 0 do gap = gap + 1 end
+      drop = math.min(drop, gap)
+    end
+  end
+  return by + (drop < H and drop or 0)
+end
+
+-- A heap of those boulders: big ones along the bottom, smaller ones piled on them, each dropped until it
+-- rests on the ones below so none hangs in the air.
+local function boulderPile(img, cx, base, w, h, c, shade, light)
+  local y, half = base, w / 2
+  while half > 6 and base - y < h do
+    local n = math.max(1, math.floor(half / 9))
+    local rx = math.floor(half / n)
+    local tallest = 0
+    for k = 0, n - 1 do
+      local r = math.max(4, rx + ri(-2, 1))
+      local ry = math.floor(r * (0.7 + 0.25 * rnd()))
+      local bx = cx - half + rx + k * 2 * rx + ri(-2, 2)
+      boulder(img, bx, settle(img, bx, y + 2, r, ry), r, ry, c, shade, light)
+      tallest = math.max(tallest, ry)
+    end
+    y = y - math.floor(tallest * 1.4)
+    half = half * 0.6
+    cx = cx + ri(-4, 4)
+  end
+end
+
+-- Skull Rock: a granite dome worn into two deep eye sockets side by side and a hollow for a nose, with
+-- boulders heaped at its feet.
+local function skullRock(img, cx, base, c, shade, light, hollow)
+  boulder(img, cx + 24, base, 12, 9, c, shade, light)
+  boulder(img, cx - 25, base, 10, 7, c, shade, light)
+  boulder(img, cx, base, 22, 19, c, shade, light)
+  for _, ex in ipairs({ -8, 7 }) do
+    for dy = -5, 5 do
+      local hw = math.floor(4 * math.sqrt(1 - (dy / 5.5) ^ 2) + 0.5)
+      rect(img, cx + ex - hw, base - 26 + dy, 2 * hw + 1, 1, hollow)
+    end
+  end
+  rect(img, cx - 1, base - 17, 3, 3, hollow)
+  px(img, cx, base - 18, hollow)
+end
+
+-- The Milky Way over the desert: a band of faint light from low on the left to high on the right, dithered
+-- into the sky, brighter and patchier along its middle.
+local function milkyWay(img, faint, bright)
+  for x = 0, W - 1 do
+    local mid = 150 - x * 0.22 + 10 * math.sin(x / 90)
+    for y = math.max(0, math.floor(mid - 26)), math.min(200, math.floor(mid + 26)) do
+      local d = math.abs(y - mid) / 26
+      local t = (1 - d) ^ 1.5 * (0.6 + 0.4 * math.sin(x * 0.11 + y * 0.07) * math.sin(x * 0.031 - y * 0.05))
+      local cut = (BAYER[y % 4 + 1][x % 4 + 1] + 0.5) / 16
+      if t > 0.55 + cut * 0.4 then img:drawPixel(x, y, bright) elseif t > cut * 0.9 then img:drawPixel(x, y, faint) end
+    end
+  end
+end
+
+local function sceneJoshua(time)
+  local night = time == 'night'
+  local p = palette(time,
+    { '#7db6e6', '#fde6c4', '#b9a3c4', '#dcb894', '#c99f72', '#5a4234' },
+    { '#04051a', '#1f1c42', '#25234a', '#2f2a44', '#241f33', '#141120' })
+  local out = {}
+
+  -- One of the darkest skies in the country: the Milky Way by night.
+  srand(2601)
+  out[1] = sky(p[1], p[2], 10)
+  if night then
+    milkyWay(out[1], hex('#15153a'), hex('#25244e'))
+    stars(out[1], 240)
+  end
+
+  -- The Little San Bernardino Mountains, hazy in the distance.
+  srand(2602)
+  out[2] = layer()
+  out.sun = layer()
+  if night then moon(out.sun, 132, 58, 13) else sun(out.sun, 132, 72, 17, '#fffbe6', '#ffe9bc') end
+  local range = ridge(out[2], 200, 48, hex(p[3]), 0.7, 3, 7, 2)
+  hazeFill(out[2], range, p[3], night and '#2a2850' or '#f6dcc8', 46)
+
+  -- Heaps of granite boulders out on the flats.
+  srand(2603)
+  out[3] = layer()
+  local rise = hills(out[3], 232, 3, hex(p[4]), 0.4, 2, 5)
+  -- By night the granite is moonlit, a step lighter than the range behind it.
+  local rock = night and blend(p[4], '#8a90b8', 0.22) or p[4]
+  local rockShade, rockLight = mix(rock, p[6], 0.35), mix(rock, night and '#c8cde6' or '#ffffff', night and 0.3 or 0.28)
+  for _, pile in ipairs({ { 70, 96, 54 }, { 250, 60, 34 }, { 432, 116, 62 } }) do
+    boulderPile(out[3], pile[1], footing(rise, pile[1] - 10, pile[1] + 10), pile[2], pile[3], hex(rock), rockShade, rockLight)
+  end
+
+  -- The desert floor, scattered with Joshua trees and creosote, and Skull Rock.
+  srand(2604)
+  out[4] = layer()
+  local flat = hills(out[4], 240, 2, hex(p[5]), 1.3, 3, 4)
+  local far = mix(p[5], p[6], 0.55)
+  for _, x in ipairs({ 30, 96, 150, 204, 372, 410, 476, 540 }) do
+    joshuaTree(out[4], x, footing(flat, x - 1, x + 1), ri(16, 24), far, far)
+  end
+  for _ = 1, 24 do
+    local bx = ri(0, W - 1)
+    disc(out[4], bx, footing(flat, bx, bx) - 1, ri(1, 2), far)
+  end
+  out.marks = { [4] = layer() }
+  skullRock(out.marks[4], 300, footing(flat, 270, 330), mix(p[4], p[5], 0.35), mix(p[4], p[6], 0.45),
+    mix(p[4], '#ffffff', night and 0.08 or 0.22), mix(p[5], p[6], 0.75))
+
+  -- Joshua trees by the road, and a cholla or two.
+  srand(2605)
+  out[5] = layer()
+  ground(out[5], 272, hex(p[6]))
+  local leaf = night and mix(p[6], '#2c3a24', 0.4) or mix(p[6], '#56692e', 0.5)
+  for _, t in ipairs({ { 48, 74 }, { 214, 60 }, { 392, 82 }, { 520, 56 } }) do
+    joshuaTree(out[5], t[1] + ri(-6, 6), ROADSIDE, t[2], hex(p[6]), leaf)
+  end
+  -- Teddy-bear chollas: a squat dark trunk under a cluster of fuzzy arms, their spines pale gold by day (they
+  -- seem to glow in low sun) and silvery under the moon.
+  local spine = night and mix(p[6], '#a8aec8', 0.5) or hex('#ecd690')
+  local spineLight = night and mix(p[6], '#d0d4e8', 0.6) or hex('#fff3c4')
+  local spineShade = night and mix(p[6], '#a8aec8', 0.3) or hex('#c4a862')
+  for _, x in ipairs({ 120, 300, 460 }) do
+    rect(out[5], x, ROADSIDE - 8, 2, 8, hex(p[6]))
+    local clumps = { { -4, -10 }, { 3, -12 }, { 0, -15 }, { 5, -7 }, { -5, -6 } }
+    -- Each clump sits on a short arm, spiny like the rest, growing from the top of the trunk.
+    for _, a in ipairs(clumps) do
+      line(out[5], x + (a[1] > 0 and 1 or 0), ROADSIDE - 7, x + a[1], ROADSIDE + a[2], spineShade)
+    end
+    for _, a in ipairs(clumps) do
+      local cx, cy = x + a[1], ROADSIDE + a[2]
+      disc(out[5], cx, cy, 2, spine)
+      px(out[5], cx, cy + 1, spineShade); px(out[5], cx + 1, cy, spineShade)
+      px(out[5], cx - 1, cy - 1, spineLight)
+    end
+  end
+  return out
+end
+
+-- ---------- Scene 10: Napa Valley ----------
+
+-- A hot-air balloon: an envelope of striped gores, round on top and narrowing to the mouth, and the basket
+-- hung under it. `burner`, if given, lights the mouth.
+local function balloon(img, cx, cy, r, stripes, basket, rope, burner)
+  for dy = -r, math.floor(r * 1.25) do
+    local hw = dy <= 0 and math.floor(r * math.sqrt(1 - (dy / r) ^ 2) + 0.5) or math.floor(r * (1 - dy / (r * 1.6)) + 0.5)
+    for dx = -hw, hw do
+      local gore = math.floor((dx / math.max(1, hw) + 1) * 2.5)
+      px(img, cx + dx, cy + dy, stripes[gore % #stripes + 1])
+    end
+  end
+  local mouth = cy + math.floor(r * 1.25)
+  if burner then rect(img, cx - 1, mouth - 1, 3, 2, burner) end
+  line(img, cx - 3, mouth + 1, cx - 2, mouth + 5, rope); line(img, cx + 3, mouth + 1, cx + 2, mouth + 5, rope)
+  rect(img, cx - 2, mouth + 6, 5, 4, basket)
+end
+
+-- An Italian cypress: a tall, narrow flame of a tree.
+local function cypress(img, cx, base, h, c)
+  for y = 0, h - 1 do
+    local t = y / h
+    local hw = math.floor(3.2 * math.sin(math.min(1, t * 1.4) * math.pi * 0.5) * (1 - t * 0.2) + 0.5)
+    rect(img, cx - hw, base - h + y, 2 * hw + 1, 1, c)
+  end
+end
+
+-- A stone winery in the Mission style: a long hall with an arcade below and small windows above under a
+-- terracotta roof, a square bell tower at its east end with an open belfry and a pyramid roof, and cypresses.
+local function winery(img, x0, base, stone, shade, roof, win, tree, dark)
+  -- Windows that would end below WINDOW_FLOOR take `dark` instead of `win`, so none light up near the road.
+  local function pane(wy, wh) return wy + wh <= WINDOW_FLOOR and win or dark end
+  local hallW, hallH = 64, 20
+  rect(img, x0, base - hallH, hallW, hallH, stone)
+  rect(img, x0, base - hallH, hallW, 2, shade)
+  for i = 0, 4 do rect(img, x0 - 3 + i * 2, base - hallH - 1 - i, hallW + 6 - i * 4, 1, roof) end
+  for k = 0, 6 do
+    local wx = x0 + 5 + k * 8
+    rect(img, wx, base - 7, 4, 7, pane(base - 8, 8)); rect(img, wx + 1, base - 8, 2, 1, pane(base - 8, 8))
+    rect(img, wx + 1, base - 15, 2, 4, pane(base - 15, 4))
+  end
+  local tx, tw, th = x0 + hallW - 4, 14, 46
+  rect(img, tx, base - th, tw, th, stone)
+  rect(img, tx + tw - 4, base - th, 4, th, shade)
+  for _, bx in ipairs({ tx + 3, tx + 8 }) do rect(img, bx, base - th + 5, 3, 6, win); px(img, bx + 1, base - th + 4, win) end
+  rect(img, tx + 5, base - 24, 3, 4, pane(base - 24, 4))
+  for i = 0, 7 do rect(img, tx - 1 + i, base - th - 1 - i, tw + 2 - 2 * i, 1, roof) end
+  cypress(img, x0 - 7, base, 32, tree)
+  cypress(img, x0 - 14, base, 24, tree)
+  cypress(img, tx + tw + 6, base, 36, tree)
+end
+
+local function sceneNapa(time)
+  local night = time == 'night'
+  local p = palette(time,
+    { '#8cc2ec', '#fbeed4', '#a7b6c8', '#d6b464', '#7f9c4e', '#3b5430' },
+    { '#070b22', '#232c4c', '#222b47', '#2a2b3c', '#1b2826', '#0f1915' })
+  local lit = accent(night, '#4a3a30', '#ffd27a')
+  local out = {}
+
+  srand(2701)
+  out[1] = sky(p[1], p[2], 9)
+  if night then stars(out[1], 150) end
+
+  -- The Mayacamas across the valley, and balloons drifting over it in the morning (and glowing at night).
+  srand(2702)
+  out[2] = layer()
+  out.sun = layer()
+  if night then moon(out.sun, 452, 60, 14) else sun(out.sun, 452, 72, 17, '#fffbe6', '#fff0c4') end
+  local range = hills(out[2], 178, 26, hex(p[3]), 0.9, 2, 5)
+  treeLine(out[2], range, hex(p[3]), 1, 3, 4)
+  hazeFill(out[2], function(x) return range(x) + 2 end, p[3], night and '#2c3658' or '#f6ecd8', 50)
+  out.marks = { [2] = layer(), [4] = layer() }
+  if night then
+    -- The balloons only fly at sunrise, so by night the same spots hold farmhouses up on the slope, their
+    -- windows lit.
+    for _, fx in ipairs({ 176, 238 }) do
+      local base = footing(range, fx - 6, fx + 6) + 12
+      local wall, roof = hex('#2e3450'), hex('#1c2036')
+      rect(out.marks[2], fx - 6, base - 6, 12, 6, wall)
+      for i = 0, 3 do rect(out.marks[2], fx - 7 + i, base - 7 - i, 14 - 2 * i, 1, roof) end
+      rect(out.marks[2], fx - 4, base - 4, 2, 2, hex('#ffd27a'))
+      rect(out.marks[2], fx + 2, base - 4, 2, 2, hex('#ffd27a'))
+    end
+  else
+    local rope, basket = hex('#4a3a2c'), hex('#7a5634')
+    balloon(out.marks[2], 176, 96, 12, { hex('#e0483c'), hex('#f6c43c'), hex('#e0483c'), hex('#ffffff'), hex('#3a7ac8') },
+      basket, rope)
+    balloon(out.marks[2], 238, 126, 8, { hex('#3a9a6a'), hex('#f2e6c8'), hex('#3a9a6a') }, basket, rope)
+  end
+
+  -- Golden hills, their slopes planted in rows of vines, with valley oaks.
+  srand(2703)
+  out[3] = layer()
+  local hill = hills(out[3], 214, 14, hex(p[4]), 2.0, 2, 3)
+  local vine = mix(p[4], p[5], 0.8)
+  for x = 0, W - 1 do
+    -- Two blocks of vines in every three, rows following the slope.
+    if math.floor(x / 48) % 3 ~= 1 and x % 3 ~= 0 then
+      for k = 0, 6 do px(out[3], x, hill(x) + 3 + k * 3, vine) end
+    end
+  end
+  for _, x in ipairs({ 40, 118, 166, 300, 388, 470, 530 }) do
+    roundTree(out[3], x, footing(hill, x - 2, x + 2), 1, mix(p[4], p[6], 0.7), mix(p[5], p[6], 0.55), nil, 5)
+  end
+
+  -- The valley floor, row after row of vines, and the winery among them.
+  srand(2704)
+  out[4] = layer()
+  ground(out[4], 236, hex(p[5]))
+  for y = 238, H - 1, 3 do rect(out[4], 0, y, W, 1, mix(p[5], p[6], 0.45)) end
+  for _, x in ipairs({ 60, 150, 470, 540 }) do
+    roundTree(out[4], x, 237, 2, mix(p[5], p[6], 0.8), mix(p[5], p[6], 0.6), nil, 5)
+  end
+  winery(out.marks[4], 300, 238, night and hex('#5a5048') or hex('#e2cfa8'), night and hex('#463e38') or hex('#c4ad86'),
+    night and hex('#4e2c26') or hex('#b65a3a'), lit, mix(p[5], p[6], 0.85), night and hex('#2a2420') or lit)
+
+  -- The near row, kept low so the valley floor and the winery's arches show over it: a trellis of weathered
+  -- wooden posts and two wires, knotty vine trunks, the leafy band trained along the wires, and bunches of
+  -- grapes hanging under it.
+  srand(2705)
+  out[5] = layer()
+  ground(out[5], 272, hex(p[6]))
+  local post = night and hex('#2c2a26') or hex('#8a7a62')
+  local wireC = night and hex('#24261f') or hex('#6a6252')
+  local trunk = night and hex('#1c1a14') or hex('#5a4630')
+  local leaf, leafLight = hex(p[6]), mix(p[5], p[6], 0.45)
+  for x = 0, W - 1, 24 do rect(out[5], x, 240, 2, ROADSIDE - 240, post); px(out[5], x, 239, post) end
+  rect(out[5], 0, 242, W, 1, wireC)
+  rect(out[5], 0, 248, W, 1, wireC)
+  for x = 4, W - 1, 8 do
+    local tx = x + ri(-1, 1)
+    rect(out[5], tx, 247, 1, ROADSIDE - 247, trunk)
+    px(out[5], tx + (rnd() < 0.5 and -1 or 1), 249 + ri(0, 2), trunk)
+  end
+  for x = 0, W - 1, 3 do disc(out[5], x, 245 + ri(0, 1), 2 + ri(0, 1), leaf) end
+  for x = 1, W - 1, 5 do px(out[5], x + ri(0, 2), 243 + ri(0, 2), leafLight) end
+  local grape, grapeLight = night and hex('#2a1f38') or hex('#5a2f6a'), night and hex('#3c2c50') or hex('#7c4a8c')
+  for _ = 1, 26 do
+    local gx = ri(0, W - 4)
+    rect(out[5], gx, 248, 3, 2, grape); px(out[5], gx + 1, 250, grape); px(out[5], gx, 248, grapeLight)
+  end
+  roundTree(out[5], 470, 272, 4, hex(p[6]), mix(p[5], p[6], 0.7), mix(p[5], p[6], 0.35), 13)
   return out
 end
 
 -- ---------- Output ----------
 
 K.write({
-  [5] = sceneBay, [6] = sceneGulf, [7] = sceneAngeles, [8] = sceneYosemite, [9] = sceneNewYork,
-  [10] = sceneSmokies, [11] = sceneSeattle, [12] = sceneCapital, [13] = sceneCanyon, [14] = sceneChicago,
-  [15] = sceneMaine, [16] = sceneParis, [17] = sceneLondon, [18] = sceneFrisco,
+  [5] = sceneBay, [6] = sceneGulf, [7] = sceneAngeles, [8] = sceneFrisco, [9] = sceneJoshua, [10] = sceneNapa,
+  [11] = sceneYosemite, [12] = sceneNewYork, [13] = sceneSmokies, [14] = sceneSeattle, [15] = sceneCapital,
+  [16] = sceneCanyon, [17] = sceneChicago, [18] = sceneMaine, [19] = sceneParis, [20] = sceneLondon,
 })

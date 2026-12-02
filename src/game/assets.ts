@@ -22,7 +22,7 @@ export const LAYER_SPEEDS = [0, 0.05, 0.15, 0.3, 0.5];
 
 /**
  * Most recently used last. A decoded layer is about 0.75 MB and a scene's day and night art up to 18 images,
- * so with eighteen scenes the cache is capped: this keeps the last four or so scene pairs (what is on
+ * so with twenty scenes the cache is capped: this keeps the last four or so scene pairs (what is on
  * screen, fading and preloaded) and lets older ones go. One that is needed again reloads from the HTTP cache.
  */
 const images = new Map<string, Promise<HTMLImageElement>>();
@@ -58,9 +58,9 @@ export async function loadScene(set: number, time: DayTime): Promise<Scene> {
   const dir = `/game-assets/Backgrounds/${set}/${time}`;
   const withMarks = LANDMARK_LAYERS[set] ?? [];
   const [sun, layers, marks] = await Promise.all([
-    loadImage(`${dir}/sun.png`),
-    Promise.all(LAYER_SPEEDS.map((_, i) => loadImage(`${dir}/${i + 1}.png`))),
-    Promise.all(LAYER_SPEEDS.map((_, i) => (withMarks.includes(i + 1) ? loadImage(`${dir}/${i + 1}-landmark.png`) : null))),
+    loadImage(`${dir}/sun.webp`),
+    Promise.all(LAYER_SPEEDS.map((_, i) => loadImage(`${dir}/${i + 1}.webp`))),
+    Promise.all(LAYER_SPEEDS.map((_, i) => (withMarks.includes(i + 1) ? loadImage(`${dir}/${i + 1}-landmark.webp`) : null))),
   ]);
   return { key: `${set}/${time}`, set, layers, marks, sun, road: roadPalette(sampleGround(layers[layers.length - 1])) };
 }
