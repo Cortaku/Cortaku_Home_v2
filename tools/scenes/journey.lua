@@ -2427,24 +2427,38 @@ local function settle(img, bx, by, rx, ry)
   return by + (drop < H and drop or 0)
 end
 
--- A heap of those boulders: big ones along the bottom, smaller ones piled on them, each dropped until it
--- rests on the ones below so none hangs in the air.
+-- A heap of those boulders: big ones along the bottom, smaller ones piled on them. Each is dropped until it
+-- rests on the ones below and sits well into them, no boulder is wider than the row it stands on, and the
+-- gaps behind and between them are filled with shadow, so the heap reads as one solid mass of rock rather
+-- than loose stones hanging in the sky.
 local function boulderPile(img, cx, base, w, h, c, shade, light)
-  local y, half = base, w / 2
+  local y, half, widest = base, w / 2, math.huge
+  -- Shadow only where nothing is drawn yet, so it never paints over a boulder's lit face.
+  local function backfill(x0, y0, x1, y1)
+    for yy = y0, y1 do
+      for xx = x0, x1 do
+        if pc.rgbaA(img:getPixel(xx % W, yy)) == 0 then img:drawPixel(xx % W, yy, shade) end
+      end
+    end
+  end
   while half > 6 and base - y < h do
     local n = math.max(1, math.floor(half / 9))
-    local rx = math.floor(half / n)
+    local rx = math.min(math.floor(half / n), widest)
     local tallest = 0
     for k = 0, n - 1 do
       local r = math.max(4, rx + ri(-2, 1))
       local ry = math.floor(r * (0.7 + 0.25 * rnd()))
-      local bx = cx - half + rx + k * 2 * rx + ri(-2, 2)
-      boulder(img, bx, settle(img, bx, y + 2, r, ry), r, ry, c, shade, light)
+      local bx = cx - (n - 1) * rx + k * 2 * rx + ri(-2, 2)
+      local by = settle(img, bx, y + 2, r, ry)
+      -- The rock it rests on, under its middle and down to the ground.
+      if by < base then backfill(bx - math.floor(r * 0.7), by - ry, bx + math.floor(r * 0.7), base + 1) end
+      boulder(img, bx, by, r, ry, c, shade, light)
       tallest = math.max(tallest, ry)
     end
-    y = y - math.floor(tallest * 1.4)
+    y = y - math.floor(tallest * 1.1)
     half = half * 0.6
-    cx = cx + ri(-4, 4)
+    widest = rx + 1
+    cx = cx + ri(-3, 3)
   end
 end
 
@@ -2541,18 +2555,15 @@ local function sceneJoshua(time)
   local spine = night and mix(p[6], '#a8aec8', 0.5) or hex('#ecd690')
   local spineLight = night and mix(p[6], '#d0d4e8', 0.6) or hex('#fff3c4')
   local spineShade = night and mix(p[6], '#a8aec8', 0.3) or hex('#c4a862')
+  -- The arms overlap into one fuzzy body, so no thin stem shows against the sand: each is a shaded clump with
+  -- its lit side up and to the left, and the trunk's top is buried in the body.
   for _, x in ipairs({ 120, 300, 460 }) do
-    rect(out[5], x, ROADSIDE - 8, 2, 8, hex(p[6]))
-    local clumps = { { -4, -10 }, { 3, -12 }, { 0, -15 }, { 5, -7 }, { -5, -6 } }
-    -- Each clump sits on a short arm, spiny like the rest, growing from the top of the trunk.
+    rect(out[5], x - 1, ROADSIDE - 7, 3, 7, hex(p[6]))
+    local clumps = { { -3, -9 }, { 2, -10 }, { 0, -13 }, { 4, -7 }, { -4, -6 }, { 0, -8 } }
+    for _, a in ipairs(clumps) do disc(out[5], x + a[1], ROADSIDE + a[2], 3, spineShade) end
     for _, a in ipairs(clumps) do
-      line(out[5], x + (a[1] > 0 and 1 or 0), ROADSIDE - 7, x + a[1], ROADSIDE + a[2], spineShade)
-    end
-    for _, a in ipairs(clumps) do
-      local cx, cy = x + a[1], ROADSIDE + a[2]
-      disc(out[5], cx, cy, 2, spine)
-      px(out[5], cx, cy + 1, spineShade); px(out[5], cx + 1, cy, spineShade)
-      px(out[5], cx - 1, cy - 1, spineLight)
+      disc(out[5], x + a[1] - 1, ROADSIDE + a[2] - 1, 2, spine)
+      px(out[5], x + a[1] - 2, ROADSIDE + a[2] - 2, spineLight)
     end
   end
   return out
