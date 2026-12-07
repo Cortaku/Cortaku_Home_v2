@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { flushSync } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { useTheme } from 'next-themes';
-import { DEFAULT_SCENE, SCENE_COUNT } from '@/lib/site';
+import { DEFAULT_SCENE, SCENE_COUNT, STUDIO_SITE } from '@/lib/site';
 import { fetchScores, type Score } from '@/lib/scores';
 import { findSecret } from '@/game/profile';
 
@@ -109,7 +109,8 @@ export default function ArcadeProvider({ children }: { children: React.ReactNode
     document.documentElement.toggleAttribute('data-arcade-open', isOpen);
   }, [isOpen]);
 
-  // Space starts the game; the Konami code throws a party, and finds the Retro skin.
+  // Space starts the game on the personal homepage (on the company site only its Play button does); the Konami
+  // code throws a party, and finds the Retro skin.
   useEffect(() => {
     let progress = 0;
     const onKey = (e: KeyboardEvent) => {
@@ -122,7 +123,7 @@ export default function ArcadeProvider({ children }: { children: React.ReactNode
         findSecret('retro');
         return;
       }
-      if (e.code === 'Space' && !e.repeat && !isTyping(e.target) && window.scrollY < 80) {
+      if (!STUDIO_SITE && e.code === 'Space' && !e.repeat && !isTyping(e.target) && window.scrollY < 80) {
         e.preventDefault();
         openGame();
       }

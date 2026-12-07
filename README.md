@@ -15,6 +15,8 @@ The site is a single page with four parts:
 
 A header carries section links and a paper lantern on a pull cord that switches day and night.
 
+**Studio mode (temporary).** While `STUDIO_SITE` in `src/lib/site.ts` is `true`, the homepage is instead the company site for Cortaku Studios LLC (`src/components/studio`): the scenes step through all twenty places behind the studio's name, then sections on the studio, its games (Space Waste for Steam and BrickTrip for iOS and Android, both in development, and JumpBot, playable on the site just for fun), and contact details with the business address. On this site only the Play JumpBot button opens the game; Space doesn't. The game card art and the Instagram images are made by the scripts in `tools/brand` (`robot-head.mjs` for the logo, `space-waste.mjs` for the Space Waste card, `instagram-launch.mjs` for the launch carousel). The title, description and share image follow the same switch. The personal homepage above is kept as it was in `src/components/PersonalHome.tsx`; set the flag to `false` to bring it back. `/privacy`, `/terms` and `/support` exist in both modes, since app store listings need privacy and support links. Company name and address live in `COMPANY` in `site.ts` and must match the company's D-U-N-S record.
+
 ## 2. Stack
 
 | Layer | Choice |

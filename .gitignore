@@ -16,4 +16,7 @@ npm-debug.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Logo and Instagram images, rebuilt by the scripts in tools/brand.
+/brand/
+
 .claude

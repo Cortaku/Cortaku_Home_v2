@@ -742,6 +742,220 @@ kbd {
   font-size: min(0.9rem, calc((100cqi - 2rem) / 13));
 }
 
+/* ---------- Studio (the company homepage, components/studio) ---------- */
+
+.studio-hero { --scene-h: max(88svh, 34rem); }
+.studio-place {
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-pixel);
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.studio-wordmark {
+  font-size: clamp(2.9rem, 10vw, 6.75rem);
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+  color: #fff;
+  -webkit-text-stroke: 0.035em var(--ink-fixed);
+  paint-order: stroke fill;
+  text-shadow: 0.055em 0.055em 0 var(--accent), 0.085em 0.085em 0 var(--ink-fixed);
+}
+.studio-lede { max-width: 42rem; }
+
+.pillars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+/* From tablet width up the three sit side by side, so none is left alone on a row. */
+@media (min-width: 46rem) { .pillars { grid-template-columns: repeat(3, 1fr); } }
+.pillar {
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+.pillar h3 { margin-top: 1rem; font-size: 1.15rem; font-weight: 700; }
+.pillar p { margin-top: 0.4rem; color: var(--muted); line-height: 1.55; }
+.pillar-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.75rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.game-list { display: grid; gap: 1.5rem; margin-top: 2.5rem; }
+.game-card {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+}
+@media (min-width: 56rem) { .game-card { grid-template-columns: 1.15fr 1fr; } }
+.game-art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  image-rendering: pixelated;
+  background-color: var(--sky-top);
+}
+/* Beside the text, the art fills the card's height instead of keeping its shape. */
+@media (min-width: 56rem) { .game-art { aspect-ratio: auto; min-height: 22rem; } }
+/* JumpBot on the scene's roadside (row 253 of 324), first frame of the sprite sheet. */
+.game-robot {
+  position: absolute;
+  left: 18%;
+  bottom: calc(100% * 71 / 324);
+  height: 26%;
+  aspect-ratio: 1;
+  background: url('/game-assets/robot-sprite.png') 0 0 / 500% 200% no-repeat;
+  image-rendering: pixelated;
+}
+.game-art-photo { overflow: hidden; background: #07060f; }
+.game-art-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* BrickTrip's card: its neon look in CSS (bricks, logo, ball and paddle on a dark grid) until there are screenshots. */
+.game-art-neon {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(64, 224, 255, 0.07) 1px, transparent 1px) 0 0 / 100% 1.6rem,
+    linear-gradient(90deg, rgba(64, 224, 255, 0.07) 1px, transparent 1px) 0 0 / 1.6rem 100%,
+    radial-gradient(ellipse at 50% 35%, #101a44, #050714 75%);
+}
+.neon-bricks {
+  position: absolute;
+  inset: 12% 10% auto;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.45rem;
+}
+.neon-bricks span {
+  --c: #ff4fd8;
+  height: 0.9rem;
+  border: 2px solid var(--c);
+  border-radius: 0.3rem;
+  box-shadow: 0 0 8px var(--c), inset 0 0 6px color-mix(in srgb, var(--c) 60%, transparent);
+}
+.neon-bricks span:nth-child(n + 7) { --c: #40e0ff; }
+.neon-bricks span:nth-child(n + 13) { --c: #b4ff4f; }
+.neon-bricks span:nth-child(5n + 2) { opacity: 0; }
+.neon-logo {
+  display: flex;
+  gap: 0.15em;
+  font-size: clamp(2.2rem, 6vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+.neon-logo b:first-child { color: #c9f6ff; text-shadow: 0 0 6px #40e0ff, 0 0 18px #40e0ff, 0 0 36px #1aa9d6; }
+.neon-logo b:last-child { color: #ffd6f6; text-shadow: 0 0 6px #ff4fd8, 0 0 18px #ff4fd8, 0 0 36px #c02ba6; }
+.neon-ball {
+  position: absolute;
+  left: 62%;
+  bottom: 30%;
+  width: 0.8rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px #fff, 0 0 18px #40e0ff;
+}
+.neon-paddle {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  width: 22%;
+  height: 0.6rem;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: #b9f4ff;
+  box-shadow: 0 0 10px #40e0ff, 0 0 22px #40e0ff;
+}
+
+.game-features { display: grid; gap: 0.3rem; padding-left: 1.1rem; list-style: disc; color: var(--muted); }
+.game-body { display: grid; align-content: center; gap: 0.75rem; padding: clamp(1.5rem, 4vw, 2.25rem); }
+.game-body h3 { font-size: clamp(1.8rem, 4vw, 2.4rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.game-body p { color: var(--muted); line-height: 1.6; }
+.game-status {
+  justify-self: start;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, #35c47c 18%, transparent);
+  color: #1f8a53;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.dark .game-status { color: #5fd08f; }
+.game-status-play { background: var(--accent-soft); color: #c2306a; }
+.dark .game-status-play { color: var(--accent); }
+.game-body .game-platforms { color: var(--ink); font-weight: 600; }
+.game-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 0.5rem; }
+.game-body .game-note { font-size: 0.9rem; }
+
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+.contact-card {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+.contact-card h3 { font-size: 1.15rem; font-weight: 700; }
+.contact-card p { color: var(--muted); line-height: 1.55; }
+.contact-card address { display: grid; gap: 0.25rem; font-style: normal; }
+.contact-line {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 0.75rem;
+  margin-inline: -0.75rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.75rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  transition: background 0.15s;
+}
+.contact-line:hover { background: var(--bg-alt); }
+.contact-line > svg:first-child { margin-top: 0.1rem; color: var(--accent); }
+.contact-arrow { margin-top: 0.2rem; color: var(--muted); }
+.contact-kind { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+
+.studio-footer { align-items: flex-start; }
+.studio-footer-company { display: grid; gap: 0.3rem; }
+.studio-footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding-top: 0.6rem; }
+.studio-footer-links .footer-social { display: inline-flex; align-items: center; gap: 0.35rem; }
+
+/* The privacy policy, terms and support pages. */
+.doc-page { padding-top: clamp(6.5rem, 12vw, 8.5rem); }
+.doc { max-width: 44rem; line-height: 1.7; }
+.doc h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); }
+.doc-updated { margin-top: 0.75rem; color: var(--muted); font-size: 0.95rem; }
+.doc h2 { margin-top: 2.5rem; font-size: 1.4rem; }
+.doc h3 { margin-top: 1.5rem; font-size: 1.1rem; font-weight: 700; }
+.doc p, .doc ul { margin-top: 0.85rem; }
+.doc ul { padding-left: 1.25rem; list-style: disc; }
+.doc li + li { margin-top: 0.35rem; }
+.doc a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.doc address { margin-top: 0.85rem; font-style: normal; }
+
 /* ---------- Footer ---------- */
 
 .site-footer {
