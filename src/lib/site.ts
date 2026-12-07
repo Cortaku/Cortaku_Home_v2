@@ -26,8 +26,41 @@ export const APPS: AppLink[] = [
   { id: 'music', title: 'Music', blurb: 'Tunes, self-hosted', url: 'https://music.cortaku.com', hue: 'pink' },
 ];
 
-export const EMAIL = 'cortakustudios@gmail.com';
+export const EMAIL = 'cort@cortaku.com';
 export const EMAIL_LINK = `mailto:${EMAIL}?subject=${encodeURIComponent('Hello from cortaku.com')}`;
+
+/**
+ * Which homepage the site shows: true for the Cortaku Studios company site (components/studio), false for the
+ * personal homepage with the arcade and the self-hosted apps (components/PersonalHome.tsx). Both stay built;
+ * flip this to switch back. The privacy, terms and support pages exist either way.
+ */
+export const STUDIO_SITE = true;
+
+/** The company as it is registered: the name and address must match its D-U-N-S record. */
+export const COMPANY = {
+  name: 'Cortaku Studios',
+  legalName: 'Cortaku Studios LLC',
+  street: '915 Middle River Drive, Suite 517',
+  city: 'Fort Lauderdale',
+  region: 'FL',
+  postalCode: '33304',
+  country: 'United States',
+  email: EMAIL,
+  phone: '(707) 992-5532',
+  phoneLink: 'tel:+17079925532',
+};
+/** The studio's own social accounts, shown on the company site (the personal ones are in SOCIALS). */
+export const STUDIO_INSTAGRAM = { handle: '@cortaku.studios', url: 'https://www.instagram.com/cortaku.studios/' };
+/**
+ * Where the studio says it is. The address in COMPANY is the business address (a virtual office) for mail and
+ * records, so the site describes the studio by the region it actually works from.
+ */
+export const STUDIO_REGION = 'Southwest Florida';
+export const COMPANY_ADDRESS = `${COMPANY.street}, ${COMPANY.city}, ${COMPANY.region} ${COMPANY.postalCode}`;
+export const COMPANY_MAP_LINK = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(COMPANY_ADDRESS)}`;
+export const STUDIO_TAGLINE = 'Independent games for PC and mobile';
+/** When the privacy policy and terms last changed. */
+export const POLICIES_UPDATED = 'December 7, 2026';
 
 export type SocialLink = { id: string; title: string; handle: string; url: string };
 

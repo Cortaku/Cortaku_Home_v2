@@ -2,10 +2,10 @@
 import { ImageResponse } from 'next/og';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { TAGLINE } from '@/lib/site';
+import { COMPANY, STUDIO_SITE, STUDIO_TAGLINE, TAGLINE } from '@/lib/site';
 
 export const dynamic = 'force-static';
-export const alt = 'Cortaku';
+export const alt = STUDIO_SITE ? COMPANY.name : 'Cortaku';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -29,8 +29,8 @@ export default async function OpenGraphImage() {
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <div style={{ fontSize: 150, fontWeight: 800, letterSpacing: -6, lineHeight: 1 }}>Cortaku</div>
-          <div style={{ fontSize: 40, marginTop: 28, maxWidth: 620 }}>{TAGLINE}</div>
+          <div style={{ fontSize: STUDIO_SITE ? 112 : 150, fontWeight: 800, letterSpacing: -6, lineHeight: 1 }}>{STUDIO_SITE ? COMPANY.name : 'Cortaku'}</div>
+          <div style={{ fontSize: 40, marginTop: 28, maxWidth: 620 }}>{STUDIO_SITE ? STUDIO_TAGLINE : TAGLINE}</div>
         </div>
         {/* First frame of the sprite sheet. */}
         <div style={{ display: 'flex', width: 320, height: 320, overflow: 'hidden', position: 'relative' }}>
