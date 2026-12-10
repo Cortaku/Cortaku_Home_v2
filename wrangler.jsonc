@@ -3,12 +3,13 @@
   "name": "cortaku-home",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
-  // `next build` writes the static site to ./out; only /api/* reaches the Worker code.
+  // `next build` writes the static site to ./out. Every request reaches the Worker first, so it can send
+  // cortaku.com and plain http to https://www.cortaku.com; it hands everything but /api/* to ASSETS.
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": true
   },
   "routes": [
     { "pattern": "www.cortaku.com", "custom_domain": true },

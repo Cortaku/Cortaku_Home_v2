@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { StudioDocument } from '@/components/studio/StudioChrome';
 import { COMPANY, COMPANY_ADDRESS } from '@/lib/site';
 
-export const metadata: Metadata = { title: `Support · ${COMPANY.name}` };
+export const metadata: Metadata = { title: `Support · ${COMPANY.name}`, alternates: { canonical: '/support' } };
 
 const subject = (s: string) => `mailto:${COMPANY.email}?subject=${encodeURIComponent(s)}`;
 

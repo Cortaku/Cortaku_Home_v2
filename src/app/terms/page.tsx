@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { StudioDocument } from '@/components/studio/StudioChrome';
 import { COMPANY, COMPANY_ADDRESS, POLICIES_UPDATED } from '@/lib/site';
 
-export const metadata: Metadata = { title: `Terms of use · ${COMPANY.name}` };
+export const metadata: Metadata = { title: `Terms of use · ${COMPANY.name}`, alternates: { canonical: '/terms' } };
 
 export default function TermsPage() {
   return (
