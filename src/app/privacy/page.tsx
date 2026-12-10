@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { StudioDocument } from '@/components/studio/StudioChrome';
 import { COMPANY, COMPANY_ADDRESS, POLICIES_UPDATED } from '@/lib/site';
 
-export const metadata: Metadata = { title: `Privacy policy · ${COMPANY.name}` };
+export const metadata: Metadata = { title: `Privacy policy · ${COMPANY.name}`, alternates: { canonical: '/privacy' } };
 
 // Describes what this site and the browser game actually do: worker/index.ts and supabase/migrations for the
 // leaderboard, src/game/profile.ts for what stays on the device, layout.tsx for the analytics beacon.

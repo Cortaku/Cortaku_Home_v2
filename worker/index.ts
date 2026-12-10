@@ -1,5 +1,6 @@
-// The Cloudflare Worker in front of the static site. It serves the built pages, answers /api/status,
-// verifies and posts leaderboard scores, and keeps the leaderboard's Supabase project awake.
+// The Cloudflare Worker in front of the static site. It redirects every other cortaku.com address to
+// https://www.cortaku.com, serves the built pages, answers /api/status, verifies and posts leaderboard scores,
+// and keeps the leaderboard's Supabase project awake.
 import { APPS, SUPABASE_KEY, SUPABASE_URL } from '../src/lib/site';
 import { dailySeed, replayRun } from '../src/game/replay';
 
@@ -188,15 +189,36 @@ async function postScore(request: Request, secret: string): Promise<Response> {
 
 // ---------- Entry points ----------
 
+/** The one address the site is served at; every other cortaku.com address redirects here. */
+const CANONICAL_HOST = 'www.cortaku.com';
+
+async function api(request: Request, env: Env, ctx: Context, pathname: string): Promise<Response> {
+  if (pathname === '/api/status') return status(request, ctx);
+  if (pathname === '/api/run' || pathname === '/api/score') {
+    if (request.method !== 'POST') return json({ error: 'method' }, 405);
+    if (!env.RUN_SECRET) return json({ error: 'unavailable' }, 503);
+    return pathname === '/api/run' ? issueRun(env.RUN_SECRET) : postScore(request, env.RUN_SECRET);
+  }
+  return json({ error: 'not found' }, 404);
+}
+
+/** The API answers data to the site's own pages; search engines shouldn't list it as pages of its own. */
+function noindex(response: Response): Response {
+  const out = new Response(response.body, response);
+  out.headers.set('X-Robots-Tag', 'noindex');
+  return out;
+}
+
 const worker = {
   async fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    if (pathname === '/api/status') return status(request, ctx);
-    if (pathname === '/api/run' || pathname === '/api/score') {
-      if (request.method !== 'POST') return json({ error: 'method' }, 405);
-      if (!env.RUN_SECRET) return json({ error: 'unavailable' }, 503);
-      return pathname === '/api/run' ? issueRun(env.RUN_SECRET) : postScore(request, env.RUN_SECRET);
+    const url = new URL(request.url);
+    // One address per page for search engines: cortaku.com and plain http move permanently to
+    // https://www.cortaku.com, keeping the path and query. Local and preview hosts are left alone.
+    if (url.hostname.endsWith('cortaku.com') && (url.hostname !== CANONICAL_HOST || url.protocol !== 'https:')) {
+      return Response.redirect(`https://${CANONICAL_HOST}${url.pathname}${url.search}`, 301);
     }
+    const { pathname } = url;
+    if (pathname.startsWith('/api/')) return noindex(await api(request, env, ctx, pathname));
     return env.ASSETS.fetch(request);
   },
 
