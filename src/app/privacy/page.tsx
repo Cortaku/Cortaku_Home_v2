@@ -12,7 +12,7 @@ export default function PrivacyPage() {
     <StudioDocument eyebrow="Legal" title="Privacy policy" updated={POLICIES_UPDATED}>
       <p>
         This policy explains what information {COMPANY.legalName} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) collects through
-        cortaku.com and the games we make, how we use it, and the choices you have.
+        cortakustudios.com and the games we make, how we use it, and the choices you have.
       </p>
 
       <h2>What we collect</h2>

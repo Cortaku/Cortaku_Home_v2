@@ -4,8 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:studio": "node tools/build-sites.mjs dev studio",
     "prebuild": "npm run check:art",
-    "build": "next build",
+    "build": "node tools/build-sites.mjs",
     "preview": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "lint": "eslint .",

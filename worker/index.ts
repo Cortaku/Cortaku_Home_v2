@@ -1,6 +1,8 @@
-// The Cloudflare Worker in front of the static site. It redirects every other cortaku.com address to
-// https://www.cortaku.com, serves the built pages, answers /api/status, verifies and posts leaderboard scores,
-// and keeps the leaderboard's Supabase project awake.
+// The Cloudflare Worker in front of both static sites: the personal homepage on https://www.cortaku.com and the
+// Cortaku Studios company site on https://www.cortakustudios.com (tools/build-sites.mjs builds both into ./out).
+// It redirects every other address of each domain to its www address, serves each domain its own pages, answers
+// /api/status, verifies and posts leaderboard scores (on both domains), and keeps the leaderboard's Supabase
+// project awake.
 import { APPS, SUPABASE_KEY, SUPABASE_URL } from '../src/lib/site';
 import { dailySeed, replayRun } from '../src/game/replay';
 
@@ -8,6 +10,11 @@ type Env = {
   ASSETS: { fetch(request: Request): Promise<Response> };
   /** Signs run tickets and authorises score posts with the database. Set with `wrangler secret put RUN_SECRET`. */
   RUN_SECRET?: string;
+  /**
+   * What cortaku.com shows, set in wrangler.jsonc: "personal" (the default) for the personal homepage, or
+   * "studio" to keep showing the company site there (from the studio's folder) while it moves to its own domain.
+   */
+  CORTAKU_COM?: string;
 };
 type Context = { waitUntil(promise: Promise<unknown>): void };
 
@@ -189,8 +196,54 @@ async function postScore(request: Request, secret: string): Promise<Response> {
 
 // ---------- Entry points ----------
 
-/** The one address the site is served at; every other cortaku.com address redirects here. */
-const CANONICAL_HOST = 'www.cortaku.com';
+/** The two sites, by domain. Each is served at its www address, from its own folder of the static assets. */
+const PERSONAL = { domain: 'cortaku.com', host: 'www.cortaku.com', folder: '' };
+const STUDIO = { domain: 'cortakustudios.com', host: 'www.cortakustudios.com', folder: '/_studio' };
+type Site = typeof PERSONAL;
+
+/** The company pages, which moved from cortaku.com to the studio's domain. */
+const STUDIO_PAGES = new Set(['/privacy', '/terms', '/support']);
+
+const siteFor = (hostname: string): Site | null =>
+  [PERSONAL, STUDIO].find((site) => hostname === site.domain || hostname.endsWith(`.${site.domain}`)) ?? null;
+
+/** /privacy, /privacy/ and /privacy.html are one page. */
+const pageOf = (pathname: string) => pathname.replace(/(\.html|\/)$/, '') || '/';
+
+/**
+ * Where a request belongs if it isn't where it is: another address of either domain, plain http, a company page
+ * asked for on cortaku.com, or the studio's folder asked for by name. Null when it is already in the right place.
+ */
+function redirectFor(url: URL, site: Site, personalLive: boolean): string | null {
+  let { host } = site;
+  let path = url.pathname;
+  if (site === PERSONAL && personalLive && STUDIO_PAGES.has(pageOf(path))) {
+    host = STUDIO.host;
+    path = pageOf(path);
+  } else if (site === PERSONAL && (path === STUDIO.folder || path.startsWith(`${STUDIO.folder}/`))) {
+    host = STUDIO.host;
+    path = path.slice(STUDIO.folder.length) || '/';
+  }
+  if (host === url.hostname && path === url.pathname && url.protocol === 'https:') return null;
+  return `https://${host}${path}${url.search}`;
+}
+
+/**
+ * The studio's pages from its folder of the assets. A redirect the assets answer with (/support/ to /support,
+ * say) names a path in that folder; the visitor gets it without the folder.
+ */
+async function studioAsset(request: Request, env: Env, url: URL): Promise<Response> {
+  const inFolder = new URL(url);
+  inFolder.pathname = `${STUDIO.folder}${url.pathname}`;
+  const response = await env.ASSETS.fetch(new Request(inFolder, request));
+  const location = response.headers.get('Location');
+  if (!location) return response;
+  const target = new URL(location, inFolder);
+  if (!target.pathname.startsWith(`${STUDIO.folder}/`)) return response;
+  const out = new Response(response.body, response);
+  out.headers.set('Location', `${target.pathname.slice(STUDIO.folder.length)}${target.search}`);
+  return out;
+}
 
 async function api(request: Request, env: Env, ctx: Context, pathname: string): Promise<Response> {
   if (pathname === '/api/status') return status(request, ctx);
@@ -212,14 +265,17 @@ function noindex(response: Response): Response {
 const worker = {
   async fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
     const url = new URL(request.url);
-    // One address per page for search engines: cortaku.com and plain http move permanently to
-    // https://www.cortaku.com, keeping the path and query. Local and preview hosts are left alone.
-    if (url.hostname.endsWith('cortaku.com') && (url.hostname !== CANONICAL_HOST || url.protocol !== 'https:')) {
-      return Response.redirect(`https://${CANONICAL_HOST}${url.pathname}${url.search}`, 301);
-    }
+    const site = siteFor(url.hostname);
+    // One address per page for search engines: the bare domains and plain http move permanently to the www
+    // address over https, keeping the path and query. Local and preview hosts are left alone (personal site).
+    // Until the personal homepage goes back up on cortaku.com, that domain shows the company site as well.
+    const personalLive = env.CORTAKU_COM !== 'studio';
+    const destination = site && redirectFor(url, site, personalLive);
+    if (destination) return Response.redirect(destination, 301);
     const { pathname } = url;
     if (pathname.startsWith('/api/')) return noindex(await api(request, env, ctx, pathname));
-    return env.ASSETS.fetch(request);
+    const studio = site === STUDIO || (site === PERSONAL && !personalLive);
+    return studio ? studioAsset(request, env, url) : env.ASSETS.fetch(request);
   },
 
   // Supabase pauses idle free projects; a read twice a day (see wrangler.jsonc) keeps it active.

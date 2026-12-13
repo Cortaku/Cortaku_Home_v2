@@ -1,4 +1,13 @@
-export const SITE_URL = 'https://www.cortaku.com';
+/**
+ * Which site this build is. The same code builds two sites (tools/build-sites.mjs): the personal homepage with
+ * the arcade and the self-hosted apps (components/PersonalHome.tsx) for cortaku.com, and the Cortaku Studios
+ * company site (components/studio) for cortakustudios.com, chosen by NEXT_PUBLIC_SITE=studio at build time.
+ */
+export const STUDIO_SITE = process.env.NEXT_PUBLIC_SITE === 'studio';
+export const PERSONAL_URL = 'https://www.cortaku.com';
+export const STUDIO_URL = 'https://www.cortakustudios.com';
+/** This build's own address: every canonical link, the sitemap and the share text use it. */
+export const SITE_URL = STUDIO_SITE ? STUDIO_URL : PERSONAL_URL;
 
 /** Both values are public by design; row-level security decides what the key can do. */
 export const SUPABASE_URL = 'https://giqylsntwontlxqrppto.supabase.co';
@@ -28,13 +37,6 @@ export const APPS: AppLink[] = [
 
 export const EMAIL = 'cort@cortaku.com';
 export const EMAIL_LINK = `mailto:${EMAIL}?subject=${encodeURIComponent('Hello from cortaku.com')}`;
-
-/**
- * Which homepage the site shows: true for the Cortaku Studios company site (components/studio), false for the
- * personal homepage with the arcade and the self-hosted apps (components/PersonalHome.tsx). Both stay built;
- * flip this to switch back. The privacy, terms and support pages exist either way.
- */
-export const STUDIO_SITE = true;
 
 /** The company as it is registered: the name and address must match its D-U-N-S record. */
 export const COMPANY = {
