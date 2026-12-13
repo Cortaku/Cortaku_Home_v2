@@ -9,7 +9,7 @@ export default function TermsPage() {
   return (
     <StudioDocument eyebrow="Legal" title="Terms of use" updated={POLICIES_UPDATED}>
       <p>
-        These terms cover your use of cortaku.com and the games playable on it, run by {COMPANY.legalName}{' '}
+        These terms cover your use of cortakustudios.com and the games playable on it, run by {COMPANY.legalName}{' '}
         (&ldquo;we&rdquo;, &ldquo;us&rdquo;). By using the site you agree to them. Games we release on the App Store,
         Google Play or Steam are also covered by that store&rsquo;s terms.
       </p>

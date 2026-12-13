@@ -3,8 +3,9 @@
   "name": "cortaku-home",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
-  // `next build` writes the static site to ./out. Every request reaches the Worker first, so it can send
-  // cortaku.com and plain http to https://www.cortaku.com; it hands everything but /api/* to ASSETS.
+  // `npm run build` (tools/build-sites.mjs) writes both sites to ./out: the personal site at the top, the
+  // Cortaku Studios site in out/_studio. Every request reaches the Worker first, so it can send bare domains
+  // and plain http to the www addresses and serve each domain its own folder; /api/* it answers itself.
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",
@@ -13,8 +14,14 @@
   },
   "routes": [
     { "pattern": "www.cortaku.com", "custom_domain": true },
-    { "pattern": "cortaku.com", "custom_domain": true }
+    { "pattern": "cortaku.com", "custom_domain": true },
+    // Custom domains: on deploy Cloudflare creates their DNS records and certificates in each zone.
+    { "pattern": "www.cortakustudios.com", "custom_domain": true },
+    { "pattern": "cortakustudios.com", "custom_domain": true }
   ],
+  // What cortaku.com shows: "studio" keeps the company site there for now; "personal" brings back the personal
+  // homepage and redirects the company pages to cortakustudios.com. See CORTAKU_COM in worker/index.ts.
+  "vars": { "CORTAKU_COM": "studio" },
   // Leaderboard keep-alive, every 12 hours.
   "triggers": { "crons": ["0 */12 * * *"] },
   "observability": { "enabled": true }

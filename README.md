@@ -15,7 +15,7 @@ The site is a single page with four parts:
 
 A header carries section links and a paper lantern on a pull cord that switches day and night.
 
-**Studio mode (temporary).** While `STUDIO_SITE` in `src/lib/site.ts` is `true`, the homepage is instead the company site for Cortaku Studios LLC (`src/components/studio`): the scenes step through all twenty places behind the studio's name, then sections on the studio, its games (Space Waste for Steam and BrickTrip for iOS and Android, both in development, and JumpBot, playable on the site just for fun), and contact details with the business address. On this site only the Play JumpBot button opens the game; Space doesn't. The game card art and the Instagram images are made by the scripts in `tools/brand` (`robot-head.mjs` for the logo, `space-waste.mjs` for the Space Waste card, `instagram-launch.mjs` for the launch carousel). The title, description and share image follow the same switch. The personal homepage above is kept as it was in `src/components/PersonalHome.tsx`; set the flag to `false` to bring it back. `/privacy`, `/terms` and `/support` exist in both modes, since app store listings need privacy and support links. Company name and address live in `COMPANY` in `site.ts` and must match the company's D-U-N-S record.
+**Two sites, one codebase.** The same code builds two sites, and one Worker serves both. **cortaku.com** is this personal homepage (`src/components/PersonalHome.tsx`). **cortakustudios.com** is the company site for Cortaku Studios LLC (`src/components/studio`). The studio site steps the scenes through all twenty places behind the studio's name, then has sections on the studio, its games (Space Waste for Steam and BrickTrip for iOS and Android, both in development, and JumpBot, playable just for fun) and contact details with the business address. It also has `/privacy`, `/terms` and `/support`, which app store listings link to. `STUDIO_SITE` in `src/lib/site.ts` says which site a build is; it is set by `NEXT_PUBLIC_SITE=studio` at build time. The title, description, share image, canonical addresses and sitemap follow it. On the studio site only the Play JumpBot button opens the game; Space doesn't. `tools/build-sites.mjs` builds the personal site into `out/` and the studio site into `out/_studio/`. The Worker serves cortakustudios.com from that folder. It redirects the company pages and `/_studio/*` on cortaku.com to the studio's domain, and the bare domains and plain http to the www addresses. **For now cortaku.com still shows the company site:** `CORTAKU_COM` is `"studio"` in `wrangler.jsonc`, so the Worker serves cortaku.com from the studio folder as well and doesn't redirect the company pages. Set it to `"personal"` and deploy to bring the personal homepage back there. The game card art and the Instagram images are made by the scripts in `tools/brand`: `robot-head.mjs` for the logo, `space-waste.mjs` for the Space Waste card and `instagram-launch.mjs` for the launch carousel. Company name and address live in `COMPANY` in `site.ts` and must match the company's D-U-N-S record.
 
 ## 2. Stack
 
@@ -291,7 +291,8 @@ RUN_SECRET=<the same value as the database's score_key>
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Next.js development server |
-| `npm run build` | Checks the scene art (`check:art`), then the static export to `./out` |
+| `npm run build` | Checks the scene art (`check:art`), then builds both sites: the personal site to `./out`, the studio site to `./out/_studio` |
+| `npm run dev:studio` | Dev server for the studio site (`npm run dev` is the personal site) |
 | `npm run preview` | Build, then serve through the Worker locally (`wrangler dev`) |
 | `npm run deploy` | Build, then `wrangler deploy` |
 | `npm run lint` | ESLint |
