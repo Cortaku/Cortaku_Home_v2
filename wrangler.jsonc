@@ -14,10 +14,9 @@
   },
   "routes": [
     { "pattern": "www.cortaku.com", "custom_domain": true },
-    { "pattern": "cortaku.com", "custom_domain": true },
-    // Custom domains: on deploy Cloudflare creates their DNS records and certificates in each zone.
-    { "pattern": "www.cortakustudios.com", "custom_domain": true },
-    { "pattern": "cortakustudios.com", "custom_domain": true }
+    { "pattern": "cortaku.com", "custom_domain": true }
+    // www.cortakustudios.com and cortakustudios.com moved to the cortaku-studios Worker (the cortaku-studios
+    // repository) on 2026-12-13. Don't list them here again: a deploy would take the domain back.
   ],
   // What cortaku.com shows: "studio" keeps the company site there for now; "personal" brings back the personal
   // homepage and redirects the company pages to cortakustudios.com. See CORTAKU_COM in worker/index.ts.
